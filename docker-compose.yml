@@ -1,0 +1,52 @@
+# Stack do Portainer (repositório Git) no VPS da Amplie, atrás do Traefik da rede "web".
+# Variáveis definidas na tela da stack, no Portainer. Modelo em server/.env.example.
+services:
+  site:
+    build: .
+    image: riotropical-site:latest
+    restart: unless-stopped
+    environment:
+      SMTP_HOST: ${SMTP_HOST:-}
+      SMTP_PORT: ${SMTP_PORT:-465}
+      SMTP_SECURE: ${SMTP_SECURE:-true}
+      SMTP_USER: ${SMTP_USER:-}
+      SMTP_PASS: ${SMTP_PASS:-}
+      MAIL_FROM: ${MAIL_FROM:-}
+      EMAIL_COMERCIAL: ${EMAIL_COMERCIAL:-}
+      EMAIL_RECRUTAMENTO: ${EMAIL_RECRUTAMENTO:-}
+      EMAIL_RECRUTAMENTO_RIO_TROPICAL: ${EMAIL_RECRUTAMENTO_RIO_TROPICAL:-}
+      EMAIL_RECRUTAMENTO_MIMO: ${EMAIL_RECRUTAMENTO_MIMO:-}
+      EMAIL_RECRUTAMENTO_BIG: ${EMAIL_RECRUTAMENTO_BIG:-}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:-}
+      SESSION_SECRET: ${SESSION_SECRET:-}
+      INSTAGRAM_TOKEN: ${INSTAGRAM_TOKEN:-}
+      # proxies antes do Node: 1 = só Traefik (DNS sem proxy do Cloudflare); 2 = Cloudflare nuvem laranja + Traefik
+      TRUST_PROXY: ${TRUST_PROXY:-1}
+    volumes:
+      - dados:/app/server/data # vagas.json e token do Instagram renovado
+    networks: [web]
+    labels:
+      - traefik.enable=true
+      - traefik.docker.network=web
+      - traefik.http.routers.riotropical.entrypoints=websecure
+      # domínio final (o certificado sai quando o DNS apontar para a VPS; depois disso, "Update the stack")
+      - traefik.http.routers.riotropical.rule=Host(`riotropical.com.br`) || Host(`www.riotropical.com.br`)
+      - traefik.http.routers.riotropical.tls.certresolver=myresolver
+      - traefik.http.routers.riotropical.middlewares=riotropical-sem-www
+      - traefik.http.routers.riotropical.service=riotropical
+      # prévia até o domínio ser liberado no registro.br
+      - traefik.http.routers.riotropical-previa.entrypoints=websecure
+      - traefik.http.routers.riotropical-previa.rule=Host(`riotropical.ampliemarketing.com`)
+      - traefik.http.routers.riotropical-previa.tls.certresolver=myresolver
+      - traefik.http.routers.riotropical-previa.service=riotropical
+      - traefik.http.middlewares.riotropical-sem-www.redirectregex.regex=^https://www\.riotropical\.com\.br/(.*)
+      - traefik.http.middlewares.riotropical-sem-www.redirectregex.replacement=https://riotropical.com.br/$${1}
+      - traefik.http.middlewares.riotropical-sem-www.redirectregex.permanent=true
+      - traefik.http.services.riotropical.loadbalancer.server.port=3000
+
+volumes:
+  dados:
+
+networks:
+  web:
+    external: true

@@ -18,7 +18,7 @@ Site institucional das empresas **Rio Tropical Transportes**, **Mimo Agência de
 │   ├── index.js           Rotas: orçamento, currículo, vagas, gestão
 │   └── .env.example       ★ Variáveis de ambiente (SMTP, e-mails, senha)
 ├── pages/                 Fonte das páginas (corpo) + _head.html compartilhado
-├── tools/build.py         Gera site/*.html a partir de pages/
+├── tools/build.js         Gera site/*.html, sitemap.xml e robots.txt a partir de pages/
 ├── tests/                 Teste ponta a ponta (Playwright) e SMTP local de teste
 ├── docs/                  Documentação e briefing original
 ├── Dockerfile             Deploy (Easypanel / qualquer host com Docker)
@@ -62,7 +62,7 @@ Para alternar sem editar o arquivo, use `?modo=publico` ou `?modo=previa` na URL
 As páginas em `site/*.html` são geradas. Edite o corpo em `pages/*.html` (as 2 primeiras linhas, iniciadas por `@@`, são título e descrição) e rode:
 
 ```bash
-python3 tools/build.py
+node tools/build.js
 ```
 
 O `<head>` comum (fonte, favicon, meta tags) está em `pages/_head.html`. Os arquivos gerados em `site/` são versionados, porque o servidor os serve diretamente.

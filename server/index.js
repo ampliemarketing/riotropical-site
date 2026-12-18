@@ -72,7 +72,10 @@ setInterval(() => { const now = Date.now(); for (const [k, v] of buckets) if (!v
 
 /* ---------------- vagas (arquivo JSON) ---------------- */
 fs.mkdirSync(DATA_DIR, { recursive: true });
-function readVagas() { try { return JSON.parse(fs.readFileSync(VAGAS_FILE, "utf8")); } catch { return []; } }
+// Arquivo ausente = nenhuma vaga. Arquivo ilegível lança erro, para a gestão não gravar por cima e apagar as vagas.
+function readVagas() {
+  try { return JSON.parse(fs.readFileSync(VAGAS_FILE, "utf8")); } catch (e) { if (e.code === "ENOENT") return []; throw e; }
+}
 function writeVagas(list) {
   const tmp = VAGAS_FILE + "." + process.pid + ".tmp";
   fs.writeFileSync(tmp, JSON.stringify(list, null, 2)); fs.renameSync(tmp, VAGAS_FILE);
@@ -110,7 +113,9 @@ function safeEqual(a, b) { const x = crypto.createHash("sha256").update(a).diges
 /* ---------------- app ---------------- */
 const app = express();
 app.disable("x-powered-by");
-if (env("TRUST_PROXY", "1") !== "0") app.set("trust proxy", 1);
+// Número de proxies à frente do Node: 1 = só Traefik/Easypanel; 2 = Cloudflare (nuvem laranja) + Traefik; 0 = Node exposto direto.
+const PROXIES = Number(env("TRUST_PROXY", "1")) || 0;
+if (PROXIES) app.set("trust proxy", PROXIES);
 app.use((req, res, next) => {
   res.set({ "X-Content-Type-Options": "nosniff", "Referrer-Policy": "strict-origin-when-cross-origin", "X-Frame-Options": "SAMEORIGIN" });
   next();
@@ -130,7 +135,8 @@ app.get("/api/health", (req, res) => {
       orcamento: smtpOk && isEmail(MAIL.comercial),
       curriculo: smtpOk && (isEmail(MAIL.recrutamento) || Object.values(MAIL.porEmpresa).some(isEmail))
     },
-    gestao: !!ADMIN_PASSWORD
+    gestao: !!ADMIN_PASSWORD,
+    instagram: !!env("INSTAGRAM_TOKEN")
   });
 });
 
@@ -225,6 +231,38 @@ app.get("/api/vagas", (req, res) => {
   res.set("Cache-Control", "no-store").json({ ok: true, vagas });
 });
 
+/* Instagram: últimos 6 posts. Token de longa duração (60 dias) renovado sozinho a cada 7 dias e guardado em DATA_DIR. */
+const IG_FILE = path.join(DATA_DIR, "instagram.json");
+const IG_API = "https://graph.instagram.com";
+let ig = { at: 0, posts: null }, igPending = null;
+async function igFetch() {
+  const base = env("INSTAGRAM_TOKEN"); if (!base) return [];
+  let t; try { t = JSON.parse(fs.readFileSync(IG_FILE, "utf8")); } catch { /* primeira execução */ }
+  if (!t || t.base !== base) t = { base, token: base, renovadoEm: 0 }; // token novo no ambiente substitui o salvo
+  if (Date.now() - t.renovadoEm > 7 * 864e5) {
+    try {
+      const r = await (await fetch(`${IG_API}/refresh_access_token?grant_type=ig_refresh_token&access_token=${encodeURIComponent(t.token)}`)).json();
+      if (!r.access_token) throw new Error((r.error && r.error.message) || "sem access_token");
+      t.token = r.access_token; t.renovadoEm = Date.now();
+    } catch (e) { console.error("[instagram] renovação do token falhou:", e.message); t.renovadoEm = Date.now() - 6 * 864e5; } // tenta de novo em 1 dia
+    fs.writeFileSync(IG_FILE, JSON.stringify(t));
+  }
+  const r = await (await fetch(`${IG_API}/me/media?fields=media_type,media_url,thumbnail_url,permalink,caption&limit=6&access_token=${encodeURIComponent(t.token)}`)).json();
+  if (!Array.isArray(r.data)) throw new Error((r.error && r.error.message) || "resposta inesperada");
+  const https = (u) => (/^https:\/\//.test(u || "") ? u : "");
+  return r.data.map((p) => ({ img: https(p.media_type === "VIDEO" ? p.thumbnail_url : p.media_url), url: https(p.permalink), legenda: oneLine(p.caption, 140), video: p.media_type === "VIDEO" }))
+    .filter((p) => p.img && p.url);
+}
+app.get("/api/instagram", async (req, res) => {
+  try {
+    if (!ig.posts || Date.now() - ig.at > 3600e3) {
+      igPending = igPending || igFetch().then((posts) => { ig = { at: Date.now(), posts }; }).finally(() => { igPending = null; });
+      await igPending;
+    }
+  } catch (e) { console.error("[instagram]", e.message); } // falha: serve o último resultado bom (ou lista vazia)
+  res.set("Cache-Control", "public, max-age=600").json({ ok: true, posts: ig.posts || [] });
+});
+
 /* gestão */
 app.post("/api/admin/login", limiter("login", 8, 15 * 60e3), (req, res) => {
   const senha = String((req.body || {}).senha || "");
@@ -262,13 +300,16 @@ app.use("/api", (req, res) => res.status(404).json({ ok: false }));
 app.use(express.static(SITE_DIR, {
   extensions: ["html"],
   setHeaders(res, file) {
-    if (/\.(webp|png|jpg|jpeg|svg|woff2?)$/i.test(file)) res.set("Cache-Control", "public, max-age=2592000");
+    if (/\.(webp|png|jpg|jpeg|svg|woff2?|mp4)$/i.test(file)) res.set("Cache-Control", "public, max-age=2592000");
     else res.set("Cache-Control", "no-cache");
   }
 }));
 app.use((req, res) => res.status(404).sendFile(path.join(SITE_DIR, "index.html")));
 
-app.listen(PORT, () => {
-  console.log(`Site em http://localhost:${PORT}`);
-  console.log(`E-mail SMTP: ${smtpOk ? "configurado" : "PENDENTE"} | comercial: ${MAIL.comercial || "PENDENTE"} | recrutamento: ${MAIL.recrutamento || Object.values(MAIL.porEmpresa).filter(Boolean).join(", ") || "PENDENTE"} | gestão: ${ADMIN_PASSWORD ? "ativa" : "PENDENTE"}`);
-});
+if (require.main === module) {
+  app.listen(PORT, () => {
+    console.log(`Site em http://localhost:${PORT}`);
+    console.log(`E-mail SMTP: ${smtpOk ? "configurado" : "PENDENTE"} | comercial: ${MAIL.comercial || "PENDENTE"} | recrutamento: ${MAIL.recrutamento || Object.values(MAIL.porEmpresa).filter(Boolean).join(", ") || "PENDENTE"} | gestão: ${ADMIN_PASSWORD ? "ativa" : "PENDENTE"} | instagram: ${env("INSTAGRAM_TOKEN") ? "ativo" : "PENDENTE"}`);
+  });
+}
+module.exports = { app, fileKind, recrutamentoPara, readVagas };

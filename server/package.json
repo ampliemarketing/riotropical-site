@@ -1,0 +1,24 @@
+{
+  "name": "riotropical-site",
+  "version": "1.0.0",
+  "description": "Site institucional Rio Tropical, Mimo e Big",
+  "main": "index.js",
+  "scripts": {
+    "start": "node index.js",
+    "test:smtp": "node ../tests/smtp-sink.js"
+  },
+  "author": "",
+  "license": "ISC",
+  "dependencies": {
+    "express": "^5.3.0",
+    "multer": "^2.5.0",
+    "nodemailer": "^10.6.6"
+  },
+  "devDependencies": {
+    "smtp-server": "^3.21.11"
+  },
+  "engines": {
+    "node": ">=20.12"
+  },
+  "private": true
+}

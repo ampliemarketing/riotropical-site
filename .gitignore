@@ -1,0 +1,15 @@
+# dependências e segredos
+node_modules/
+.env
+.env.*
+!.env.example
+
+# dados gerados em execução (vagas cadastradas na gestão)
+server/data/
+
+# sistema / editor
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+*.log

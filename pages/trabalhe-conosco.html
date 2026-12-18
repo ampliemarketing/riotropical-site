@@ -1,0 +1,74 @@
+@@Trabalhe conosco — Rio Tropical, Mimo e Big
+@@Confira as vagas disponíveis na Rio Tropical, na Mimo e na Big e envie seu currículo para fazer parte da nossa equipe.
+<body data-page="trabalhe">
+<a class="skip" href="#conteudo">Ir para o conteúdo</a>
+<div id="site-header"></div>
+<main id="conteudo">
+
+<header class="page-hd">
+  <div class="wrap">
+    <div class="tri" aria-hidden="true"><i></i><i></i><i></i></div>
+    <h1>Construa novos caminhos com a gente</h1>
+    <p class="lead">Nossa história é feita por pessoas que contribuem todos os dias com dedicação, responsabilidade e respeito. Confira as vagas disponíveis e envie seu currículo para fazer parte da nossa equipe.</p>
+  </div>
+</header>
+
+<section class="section">
+  <div class="wrap">
+    <h2>Vagas disponíveis</h2>
+    <div id="jobs" aria-live="polite"><p class="empty">Carregando vagas…</p></div>
+  </div>
+</section>
+
+<section class="section section--soft" id="candidatura">
+  <div class="wrap form-wrap">
+    <div>
+      <h2 style="margin-bottom:20px">Envie seu currículo</h2>
+      <p class="muted">Preencha seus dados, escolha a vaga ou o banco de talentos e anexe seu currículo.</p>
+    </div>
+    <form class="form" id="form-curriculo" novalidate>
+      <div class="fld full"><label for="c-nome">Nome completo</label><input id="c-nome" name="nome" autocomplete="name" required minlength="3"></div>
+      <div class="fld"><label for="c-email">E-mail</label><input id="c-email" name="email" type="email" autocomplete="email" required></div>
+      <div class="fld"><label for="c-tel">Telefone ou WhatsApp</label><input id="c-tel" name="telefone" type="tel" inputmode="tel" autocomplete="tel" required minlength="14" placeholder="(00) 00000-0000"></div>
+      <div class="fld full"><label for="c-cidade">Cidade e estado</label><input id="c-cidade" name="cidade" autocomplete="address-level2" required placeholder="Ex.: Rio Verde/GO"></div>
+      <div class="fld"><label for="c-vaga">Vaga de interesse ou banco de talentos</label><select id="c-vaga" name="vaga" required><option value="Banco de talentos">Banco de talentos</option></select></div>
+      <div class="fld"><label for="c-empresa">Empresa de interesse</label>
+        <select id="c-empresa" name="empresa" required>
+          <option value="">Selecione</option>
+          <option>Rio Tropical</option><option>Mimo</option><option>Big</option><option>Sem preferência</option>
+        </select></div>
+      <div class="fld full"><label for="c-msg">Mensagem <span class="opt">(opcional)</span></label><textarea id="c-msg" name="mensagem" maxlength="2000"></textarea></div>
+      <div class="fld full">
+        <span id="c-cv-lbl" style="display:block;font-weight:600;font-size:.92rem;margin-bottom:8px">Currículo</span>
+        <div class="file">
+          <input id="c-cv" name="curriculo" type="file" required accept=".pdf,.docx,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document" aria-labelledby="c-cv-lbl" aria-describedby="c-cv-hint">
+          <label for="c-cv" class="btn btn--ghost">Escolher arquivo</label>
+          <span class="file__name" id="c-cv-name">Nenhum arquivo selecionado</span>
+        </div>
+        <p class="hint" id="c-cv-hint">Anexe seu currículo em PDF ou DOCX.</p>
+      </div>
+      <div class="hp" aria-hidden="true"><label for="c-site">Não preencha</label><input id="c-site" name="site" tabindex="-1" autocomplete="off"></div>
+      <div class="fld full">
+        <label class="check" for="c-lgpd"><input id="c-lgpd" name="consentimento" type="checkbox" value="sim" required>
+          <span>Autorizo o uso dos meus dados e do meu currículo exclusivamente para participação em processos seletivos da Rio Tropical, da Mimo e da Big, conforme a <a href="privacidade.html" target="_blank">Política de privacidade</a>.</span></label>
+      </div>
+      <div class="full"><button class="btn" type="submit">Enviar currículo</button></div>
+      <div class="notice" role="status"></div>
+    </form>
+  </div>
+</section>
+
+<dialog id="job-dlg" aria-labelledby="job-dlg-title">
+  <div class="dlg" style="position:relative">
+    <button class="dlg__close" type="button" aria-label="Fechar">×</button>
+    <div id="job-dlg-body"></div>
+  </div>
+</dialog>
+
+</main>
+<div id="site-footer"></div>
+<script src="config.js"></script>
+<script src="assets/app.js"></script>
+<script src="assets/vagas.js"></script>
+</body>
+</html>

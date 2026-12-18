@@ -1,0 +1,47 @@
+@@Gestão de vagas — acesso restrito
+@@Área restrita.
+<body data-page="gestao">
+<header class="hdr is-scrolled"><div class="wrap hdr__in">
+  <a class="hdr__logo" href="index.html"><img src="assets/img/logo-rio-tropical.webp" alt="Rio Tropical Transportes" width="92" height="46"></a>
+  <div class="btns"><a class="link" href="trabalhe-conosco.html">Ver página de vagas</a><button class="btn btn--ghost btn--sm" id="sair" type="button" hidden>Sair</button></div>
+</div></header>
+<main class="adm">
+  <h1 style="font-size:2.2rem;margin-bottom:8px">Gestão de vagas</h1>
+  <p class="muted" id="modo-info"></p>
+
+  <section id="login" hidden style="max-width:420px;margin-top:32px">
+    <form class="form" id="f-login" style="grid-template-columns:1fr" novalidate>
+      <div class="fld"><label for="l-senha">Senha de acesso</label><input id="l-senha" name="senha" type="password" autocomplete="current-password" required></div>
+      <div><button class="btn" type="submit">Entrar</button></div>
+      <div class="notice" role="status"></div>
+    </form>
+  </section>
+
+  <section id="painel" hidden>
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:16px;margin:32px 0 16px;flex-wrap:wrap">
+      <h2 style="font-size:1.4rem">Vagas cadastradas</h2>
+      <button class="btn btn--sm" id="nova" type="button">Cadastrar vaga</button>
+    </div>
+    <div style="overflow-x:auto"><table><thead><tr><th>Cargo</th><th>Empresa</th><th>Local</th><th>Status</th><th>Ações</th></tr></thead><tbody id="lista"></tbody></table></div>
+
+    <form class="form" id="f-vaga" hidden style="margin-top:40px;padding-top:32px;border-top:1px solid var(--ink)" novalidate>
+      <h2 class="full" style="font-size:1.4rem" id="f-titulo">Cadastrar vaga</h2>
+      <input type="hidden" name="id">
+      <div class="fld"><label for="v-cargo">Cargo</label><input id="v-cargo" name="cargo" required></div>
+      <div class="fld"><label for="v-empresa">Empresa</label><select id="v-empresa" name="empresa" required><option value="">Selecione</option><option>Rio Tropical</option><option>Mimo</option><option>Big</option></select></div>
+      <div class="fld"><label for="v-local">Local de trabalho</label><input id="v-local" name="local" required placeholder="Ex.: Rio Verde/GO"></div>
+      <div class="fld"><label for="v-regime">Regime <span class="opt">(opcional)</span></label><input id="v-regime" name="regime" placeholder="Ex.: CLT, temporário"></div>
+      <div class="fld full"><label for="v-req">Requisitos <span class="opt">(um por linha)</span></label><textarea id="v-req" name="requisitos" required></textarea></div>
+      <div class="fld full"><label for="v-desc">Descrição da vaga <span class="opt">(opcional)</span></label><textarea id="v-desc" name="descricao"></textarea></div>
+      <div class="fld full"><label for="v-ben">Benefícios <span class="opt">(opcional)</span></label><textarea id="v-ben" name="beneficios" style="min-height:90px"></textarea></div>
+      <div class="full btns"><button class="btn" type="submit">Salvar vaga</button><button class="btn btn--ghost" type="button" id="cancelar">Cancelar</button></div>
+      <div class="notice" role="status"></div>
+    </form>
+  </section>
+</main>
+<script src="config.js"></script>
+<script src="assets/app.js"></script>
+<script src="assets/vagas.js"></script>
+<script src="assets/gestao.js"></script>
+</body>
+</html>

@@ -1,0 +1,274 @@
+/* Servidor do site — Rio Tropical · Mimo · Big
+   - serve o site estático (../site)
+   - POST /api/orcamento   → e-mail comercial
+   - POST /api/curriculo   → e-mail de recrutamento (com anexo PDF/DOCX)
+   - GET  /api/vagas       → vagas abertas
+   - /api/admin/*          → gestão de vagas (senha)                      */
+"use strict";
+const path = require("path");
+const fs = require("fs");
+const crypto = require("crypto");
+const express = require("express");
+const multer = require("multer");
+const nodemailer = require("nodemailer");
+
+try { process.loadEnvFile && process.loadEnvFile(path.join(__dirname, ".env")); } catch (_) { /* .env opcional */ }
+const env = (k, d = "") => (process.env[k] || d).trim();
+
+const PORT = Number(env("PORT", "3000"));
+const SITE_DIR = path.resolve(__dirname, env("SITE_DIR", "../site"));
+const DATA_DIR = path.resolve(__dirname, env("DATA_DIR", "./data"));
+const VAGAS_FILE = path.join(DATA_DIR, "vagas.json");
+const MAX_FILE = 5 * 1024 * 1024;
+
+const MAIL = {
+  comercial: env("EMAIL_COMERCIAL"),
+  recrutamento: env("EMAIL_RECRUTAMENTO"),
+  porEmpresa: {
+    "Rio Tropical": env("EMAIL_RECRUTAMENTO_RIO_TROPICAL"),
+    "Mimo": env("EMAIL_RECRUTAMENTO_MIMO"),
+    "Big": env("EMAIL_RECRUTAMENTO_BIG")
+  },
+  from: env("MAIL_FROM") || env("SMTP_USER")
+};
+const smtpOk = !!(env("SMTP_HOST") && MAIL.from);
+const transport = smtpOk ? nodemailer.createTransport({
+  host: env("SMTP_HOST"),
+  port: Number(env("SMTP_PORT", "587")),
+  secure: env("SMTP_SECURE") === "true",
+  auth: env("SMTP_USER") ? { user: env("SMTP_USER"), pass: env("SMTP_PASS") } : undefined
+}) : null;
+
+const ADMIN_PASSWORD = env("ADMIN_PASSWORD");
+const SESSION_SECRET = env("SESSION_SECRET") || crypto.randomBytes(32).toString("hex");
+
+const EMPRESAS = ["Rio Tropical", "Mimo", "Big", "Sem preferência"];
+
+/* ---------------- utilitários ---------------- */
+const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const clean = (s, max = 500) => String(s == null ? "" : s).replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g, "").trim().slice(0, max);
+const oneLine = (s, max = 200) => clean(s, max).replace(/[\r\n]+/g, " ");
+const isEmail = (s) => /^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]{2,}$/.test(s);
+const digits = (s) => String(s || "").replace(/\D/g, "");
+
+function table(rows) {
+  return '<table cellpadding="8" style="border-collapse:collapse;font:14px/1.5 Arial,sans-serif;color:#1f1d33">' +
+    rows.map(([k, v]) => `<tr><td style="border-bottom:1px solid #eee;color:#666;vertical-align:top;white-space:nowrap">${esc(k)}</td><td style="border-bottom:1px solid #eee;white-space:pre-line">${esc(v || "—")}</td></tr>`).join("") +
+    "</table>";
+}
+const text = (rows) => rows.map(([k, v]) => `${k}: ${v || "—"}`).join("\n");
+
+// limite simples por IP
+const buckets = new Map();
+function limiter(name, max, windowMs) {
+  return (req, res, next) => {
+    const key = name + ":" + req.ip, now = Date.now();
+    const b = (buckets.get(key) || []).filter((t) => now - t < windowMs);
+    if (b.length >= max) return res.status(429).json({ ok: false, mensagem: "Muitas tentativas. Aguarde alguns minutos." });
+    b.push(now); buckets.set(key, b); next();
+  };
+}
+setInterval(() => { const now = Date.now(); for (const [k, v] of buckets) if (!v.some((t) => now - t < 3600e3)) buckets.delete(k); }, 600e3).unref();
+
+/* ---------------- vagas (arquivo JSON) ---------------- */
+fs.mkdirSync(DATA_DIR, { recursive: true });
+function readVagas() { try { return JSON.parse(fs.readFileSync(VAGAS_FILE, "utf8")); } catch { return []; } }
+function writeVagas(list) {
+  const tmp = VAGAS_FILE + "." + process.pid + ".tmp";
+  fs.writeFileSync(tmp, JSON.stringify(list, null, 2)); fs.renameSync(tmp, VAGAS_FILE);
+}
+function vagaFrom(body) {
+  const v = {
+    cargo: oneLine(body.cargo, 120), empresa: oneLine(body.empresa, 40), local: oneLine(body.local, 120), regime: oneLine(body.regime, 80),
+    requisitos: (Array.isArray(body.requisitos) ? body.requisitos : String(body.requisitos || "").split("\n")).map((r) => oneLine(r, 200)).filter(Boolean).slice(0, 30),
+    descricao: clean(body.descricao, 4000), beneficios: clean(body.beneficios, 2000)
+  };
+  if (!v.cargo || !v.local || !v.requisitos.length || !["Rio Tropical", "Mimo", "Big"].includes(v.empresa)) return null;
+  return v;
+}
+
+/* ---------------- sessão da gestão ---------------- */
+const COOKIE = "rt_adm";
+const sign = (v) => crypto.createHmac("sha256", SESSION_SECRET).update(v).digest("base64url");
+function makeToken() { const exp = String(Date.now() + 8 * 3600e3); return exp + "." + sign(exp); }
+function validToken(t) {
+  if (!t) return false; const [exp, sig] = t.split(".");
+  if (!exp || !sig || Number(exp) < Date.now()) return false;
+  const a = Buffer.from(sig), b = Buffer.from(sign(exp));
+  return a.length === b.length && crypto.timingSafeEqual(a, b);
+}
+function getCookie(req, name) {
+  const m = (req.headers.cookie || "").split(/;\s*/).find((c) => c.startsWith(name + "="));
+  return m ? decodeURIComponent(m.slice(name.length + 1)) : "";
+}
+function requireAdmin(req, res, next) {
+  if (validToken(getCookie(req, COOKIE))) return next();
+  res.status(401).json({ ok: false, mensagem: "Sessão expirada. Entre novamente." });
+}
+function safeEqual(a, b) { const x = crypto.createHash("sha256").update(a).digest(), y = crypto.createHash("sha256").update(b).digest(); return crypto.timingSafeEqual(x, y); }
+
+/* ---------------- app ---------------- */
+const app = express();
+app.disable("x-powered-by");
+if (env("TRUST_PROXY", "1") !== "0") app.set("trust proxy", 1);
+app.use((req, res, next) => {
+  res.set({ "X-Content-Type-Options": "nosniff", "Referrer-Policy": "strict-origin-when-cross-origin", "X-Frame-Options": "SAMEORIGIN" });
+  next();
+});
+app.use("/api", express.json({ limit: "64kb" }));
+
+const upload = multer({
+  storage: multer.memoryStorage(),
+  limits: { fileSize: MAX_FILE, files: 1, fields: 20, fieldSize: 8 * 1024 }
+});
+const noFile = multer({ limits: { files: 0, fields: 20, fieldSize: 8 * 1024 } }).none();
+
+app.get("/api/health", (req, res) => {
+  res.set("Cache-Control", "no-store").json({
+    ok: true,
+    envio: {
+      orcamento: smtpOk && isEmail(MAIL.comercial),
+      curriculo: smtpOk && (isEmail(MAIL.recrutamento) || Object.values(MAIL.porEmpresa).some(isEmail))
+    },
+    gestao: !!ADMIN_PASSWORD
+  });
+});
+
+/* orçamento */
+app.post("/api/orcamento", limiter("form", 8, 10 * 60e3), noFile, async (req, res) => {
+  const b = req.body || {};
+  if (b.site) return res.json({ ok: true }); // honeypot: descarta silenciosamente
+  const d = {
+    nome: oneLine(b.nome, 120), empresa: oneLine(b.empresa, 120), email: oneLine(b.email, 160), telefone: oneLine(b.telefone, 30),
+    origem: oneLine(b.origem, 120), destino: oneLine(b.destino, 120), periodo: oneLine(b.periodo, 120),
+    passageiros: oneLine(b.passageiros, 6), descricao: clean(b.descricao, 3000)
+  };
+  if (!d.nome || !isEmail(d.email) || digits(d.telefone).length < 10 || !d.origem || !d.destino || !d.periodo || !(Number(d.passageiros) > 0) || d.descricao.length < 10) {
+    return res.status(400).json({ ok: false, mensagem: "Confira os campos do formulário." });
+  }
+  if (!transport || !isEmail(MAIL.comercial)) return res.status(503).json({ ok: false, mensagem: "Envio não configurado." });
+  const rows = [["Nome", d.nome], ["Empresa", d.empresa], ["E-mail", d.email], ["Telefone/WhatsApp", d.telefone], ["Origem", d.origem], ["Destino", d.destino], ["Data/período", d.periodo], ["Passageiros", d.passageiros], ["Necessidade", d.descricao]];
+  try {
+    await transport.sendMail({
+      from: MAIL.from, to: MAIL.comercial, replyTo: `${d.nome} <${d.email}>`,
+      subject: `Orçamento pelo site — ${d.origem} → ${d.destino} — ${d.nome}`,
+      text: "Nova solicitação de orçamento pelo site\n\n" + text(rows),
+      html: "<p><strong>Nova solicitação de orçamento pelo site</strong></p>" + table(rows)
+    });
+    res.json({ ok: true });
+  } catch (e) {
+    console.error("[orcamento] falha no envio:", e.message);
+    res.status(502).json({ ok: false });
+  }
+});
+
+/* currículo */
+function recrutamentoPara(empresa) {
+  const especifico = MAIL.porEmpresa[empresa];
+  if (isEmail(especifico)) return [especifico];
+  if (isEmail(MAIL.recrutamento)) return [MAIL.recrutamento];
+  const todos = [...new Set(Object.values(MAIL.porEmpresa).filter(isEmail))];
+  return todos; // "Sem preferência" sem endereço central → todas as empresas
+}
+function fileKind(buf, name) {
+  const ext = path.extname(name || "").toLowerCase();
+  if (ext === ".pdf" && buf.slice(0, 5).toString("latin1") === "%PDF-") return "application/pdf";
+  if (ext === ".docx" && buf[0] === 0x50 && buf[1] === 0x4b && buf[2] === 0x03 && buf[3] === 0x04 && buf.includes("word/"))
+    return "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
+  return null;
+}
+app.post("/api/curriculo", limiter("form", 8, 10 * 60e3), (req, res) => {
+  upload.single("curriculo")(req, res, async (err) => {
+    if (err) {
+      const big = err.code === "LIMIT_FILE_SIZE";
+      return res.status(400).json({ ok: false, campo: "curriculo", mensagem: big ? "O arquivo deve ter no máximo 5 MB." : "Não foi possível ler o anexo." });
+    }
+    const b = req.body || {};
+    if (b.site) return res.json({ ok: true });
+    const d = {
+      nome: oneLine(b.nome, 120), email: oneLine(b.email, 160), telefone: oneLine(b.telefone, 30), cidade: oneLine(b.cidade, 120),
+      vaga: oneLine(b.vaga, 200) || "Banco de talentos", empresa: oneLine(b.empresa, 40), mensagem: clean(b.mensagem, 2000)
+    };
+    if (!d.nome || !isEmail(d.email) || digits(d.telefone).length < 10 || !d.cidade || !EMPRESAS.includes(d.empresa) || b.consentimento !== "sim") {
+      return res.status(400).json({ ok: false, mensagem: "Confira os campos do formulário." });
+    }
+    if (!req.file) return res.status(400).json({ ok: false, campo: "curriculo", mensagem: "Anexe seu currículo em PDF ou DOCX." });
+    const type = fileKind(req.file.buffer, req.file.originalname);
+    if (!type) return res.status(400).json({ ok: false, campo: "curriculo", mensagem: "Envie o currículo em PDF ou DOCX." });
+
+    const to = recrutamentoPara(d.empresa);
+    if (!transport || !to.length) return res.status(503).json({ ok: false, mensagem: "Envio não configurado." });
+
+    const safeName = (d.nome.normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[^\w]+/g, "-").replace(/^-|-$/g, "") || "candidato");
+    const ext = type === "application/pdf" ? ".pdf" : ".docx";
+    const rows = [["Nome", d.nome], ["E-mail", d.email], ["Telefone/WhatsApp", d.telefone], ["Cidade/UF", d.cidade], ["Vaga de interesse", d.vaga], ["Empresa de interesse", d.empresa], ["Mensagem", d.mensagem], ["Consentimento LGPD", "Sim — uso em processos seletivos"]];
+    try {
+      await transport.sendMail({
+        from: MAIL.from, to, replyTo: `${d.nome} <${d.email}>`,
+        subject: `Currículo — ${d.vaga} — ${d.empresa} — ${d.nome}`,
+        text: "Nova candidatura pelo site\n\n" + text(rows),
+        html: "<p><strong>Nova candidatura pelo site</strong></p>" + table(rows),
+        attachments: [{ filename: `Curriculo-${safeName}${ext}`, content: req.file.buffer, contentType: type }]
+      });
+      res.json({ ok: true });
+    } catch (e) {
+      console.error("[curriculo] falha no envio:", e.message);
+      res.status(502).json({ ok: false });
+    }
+  });
+});
+
+/* vagas públicas */
+app.get("/api/vagas", (req, res) => {
+  const vagas = readVagas().filter((v) => v.status === "aberta")
+    .map(({ id, cargo, empresa, local, regime, requisitos, descricao, beneficios }) => ({ id, cargo, empresa, local, regime, requisitos, descricao, beneficios }));
+  res.set("Cache-Control", "no-store").json({ ok: true, vagas });
+});
+
+/* gestão */
+app.post("/api/admin/login", limiter("login", 8, 15 * 60e3), (req, res) => {
+  const senha = String((req.body || {}).senha || "");
+  if (!ADMIN_PASSWORD) return res.status(503).json({ ok: false, mensagem: "Gestão não configurada (ADMIN_PASSWORD)." });
+  if (!senha || !safeEqual(senha, ADMIN_PASSWORD)) return res.status(401).json({ ok: false, mensagem: "Senha incorreta." });
+  res.set("Set-Cookie", `${COOKIE}=${makeToken()}; Path=/api/admin; HttpOnly; SameSite=Strict; Max-Age=28800${req.secure ? "; Secure" : ""}`);
+  res.json({ ok: true });
+});
+app.post("/api/admin/logout", (req, res) => {
+  res.set("Set-Cookie", `${COOKIE}=; Path=/api/admin; HttpOnly; SameSite=Strict; Max-Age=0`).json({ ok: true });
+});
+app.get("/api/admin/me", requireAdmin, (req, res) => res.json({ ok: true }));
+app.get("/api/admin/vagas", requireAdmin, (req, res) => res.set("Cache-Control", "no-store").json({ ok: true, vagas: readVagas() }));
+app.post("/api/admin/vagas", requireAdmin, (req, res) => {
+  const v = vagaFrom(req.body || {}); if (!v) return res.status(400).json({ ok: false, mensagem: "Preencha cargo, empresa, local e requisitos." });
+  const list = readVagas(); const nova = { id: crypto.randomUUID(), status: "aberta", criadaEm: new Date().toISOString(), ...v };
+  list.unshift(nova); writeVagas(list); res.json({ ok: true, vaga: nova });
+});
+app.put("/api/admin/vagas/:id", requireAdmin, (req, res) => {
+  const v = vagaFrom(req.body || {}); if (!v) return res.status(400).json({ ok: false, mensagem: "Preencha cargo, empresa, local e requisitos." });
+  const list = readVagas(); const i = list.findIndex((x) => x.id === req.params.id);
+  if (i < 0) return res.status(404).json({ ok: false, mensagem: "Vaga não encontrada." });
+  list[i] = { ...list[i], ...v, atualizadaEm: new Date().toISOString() }; writeVagas(list); res.json({ ok: true, vaga: list[i] });
+});
+app.post("/api/admin/vagas/:id/:acao", requireAdmin, (req, res) => {
+  if (!["encerrar", "reabrir"].includes(req.params.acao)) return res.status(404).json({ ok: false });
+  const list = readVagas(); const v = list.find((x) => x.id === req.params.id);
+  if (!v) return res.status(404).json({ ok: false, mensagem: "Vaga não encontrada." });
+  v.status = req.params.acao === "encerrar" ? "encerrada" : "aberta"; v.atualizadaEm = new Date().toISOString();
+  writeVagas(list); res.json({ ok: true, vaga: v });
+});
+app.use("/api", (req, res) => res.status(404).json({ ok: false }));
+
+/* site estático */
+app.use(express.static(SITE_DIR, {
+  extensions: ["html"],
+  setHeaders(res, file) {
+    if (/\.(webp|png|jpg|jpeg|svg|woff2?)$/i.test(file)) res.set("Cache-Control", "public, max-age=2592000");
+    else res.set("Cache-Control", "no-cache");
+  }
+}));
+app.use((req, res) => res.status(404).sendFile(path.join(SITE_DIR, "index.html")));
+
+app.listen(PORT, () => {
+  console.log(`Site em http://localhost:${PORT}`);
+  console.log(`E-mail SMTP: ${smtpOk ? "configurado" : "PENDENTE"} | comercial: ${MAIL.comercial || "PENDENTE"} | recrutamento: ${MAIL.recrutamento || Object.values(MAIL.porEmpresa).filter(Boolean).join(", ") || "PENDENTE"} | gestão: ${ADMIN_PASSWORD ? "ativa" : "PENDENTE"}`);
+});

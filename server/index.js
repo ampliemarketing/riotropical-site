@@ -41,6 +41,10 @@ const transport = smtpOk ? nodemailer.createTransport({
 
 const ADMIN_PASSWORD = env("ADMIN_PASSWORD");
 const SESSION_SECRET = env("SESSION_SECRET") || crypto.randomBytes(32).toString("hex");
+const IG_MODE = env("INSTAGRAM_API_MODE", "legacy");
+const IG_TOKEN = env("INSTAGRAM_TOKEN");
+const IG_ACCOUNT_ID = env("INSTAGRAM_ACCOUNT_ID");
+const igConfigured = !!IG_TOKEN && (IG_MODE === "legacy" || (IG_MODE === "unified" && /^\d+$/.test(IG_ACCOUNT_ID)));
 
 const EMPRESAS = ["Rio Tropical", "Mimo", "Big", "Sem preferência"];
 
@@ -136,7 +140,7 @@ app.get("/api/health", (req, res) => {
       curriculo: smtpOk && (isEmail(MAIL.recrutamento) || Object.values(MAIL.porEmpresa).some(isEmail))
     },
     gestao: !!ADMIN_PASSWORD,
-    instagram: !!env("INSTAGRAM_TOKEN")
+    instagram: igConfigured && ig.nextAt !== Infinity
   });
 });
 
@@ -231,36 +235,67 @@ app.get("/api/vagas", (req, res) => {
   res.set("Cache-Control", "no-store").json({ ok: true, vagas });
 });
 
-/* Instagram: últimos 6 posts. Token de longa duração (60 dias) renovado sozinho a cada 7 dias e guardado em DATA_DIR. */
+/* Instagram: últimos 6 posts via Unified Login ou Instagram Login legado. */
 const IG_FILE = path.join(DATA_DIR, "instagram.json");
 const IG_API = "https://graph.instagram.com";
-let ig = { at: 0, posts: null }, igPending = null;
-async function igFetch() {
-  const base = env("INSTAGRAM_TOKEN"); if (!base) return [];
+const IG_UNIFIED_API = "https://graph.facebook.com/v27.0";
+let ig = { nextAt: 0, posts: [] }, igPending = null;
+async function igLegacyToken() {
+  const base = IG_TOKEN;
   let t; try { t = JSON.parse(fs.readFileSync(IG_FILE, "utf8")); } catch { /* primeira execução */ }
   if (!t || t.base !== base) t = { base, token: base, renovadoEm: 0 }; // token novo no ambiente substitui o salvo
   if (Date.now() - t.renovadoEm > 7 * 864e5) {
     try {
-      const r = await (await fetch(`${IG_API}/refresh_access_token?grant_type=ig_refresh_token&access_token=${encodeURIComponent(t.token)}`)).json();
-      if (!r.access_token) throw new Error((r.error && r.error.message) || "sem access_token");
+      const response = await fetch(`${IG_API}/refresh_access_token?grant_type=ig_refresh_token&access_token=${encodeURIComponent(t.token)}`, { signal: AbortSignal.timeout(10000) });
+      const r = await response.json();
+      if (!response.ok || !r.access_token) throw new Error("Meta recusou a renovação do token");
       t.token = r.access_token; t.renovadoEm = Date.now();
-    } catch (e) { console.error("[instagram] renovação do token falhou:", e.message); t.renovadoEm = Date.now() - 6 * 864e5; } // tenta de novo em 1 dia
+    } catch { console.error("[instagram] falha ao renovar o token legado."); t.renovadoEm = Date.now() - 6 * 864e5; } // tenta de novo em 1 dia
     fs.writeFileSync(IG_FILE, JSON.stringify(t));
   }
-  const r = await (await fetch(`${IG_API}/me/media?fields=media_type,media_url,thumbnail_url,permalink,caption&limit=6&access_token=${encodeURIComponent(t.token)}`)).json();
-  if (!Array.isArray(r.data)) throw new Error((r.error && r.error.message) || "resposta inesperada");
+  return t.token;
+}
+async function igFetch() {
+  if (!igConfigured) return [];
+  const unified = IG_MODE === "unified";
+  const endpoint = unified ? `${IG_UNIFIED_API}/${IG_ACCOUNT_ID}/media` : `${IG_API}/me/media`;
+  const token = unified ? IG_TOKEN : await igLegacyToken();
+  const url = new URL(endpoint);
+  url.searchParams.set("fields", "media_type,media_url,thumbnail_url,permalink,caption");
+  url.searchParams.set("limit", "6");
+  // O SUAT do Unified Login é gerenciado pela Meta e não usa a renovação de Instagram Login.
+  const options = { signal: AbortSignal.timeout(10000) };
+  if (unified) options.headers = { Authorization: `Bearer ${token}` };
+  else url.searchParams.set("access_token", token);
+  const response = await fetch(url, options);
+  const r = await response.json();
+  if (!response.ok || r.error || !Array.isArray(r.data)) {
+    const code = Number(r.error?.code) || 0;
+    const error = new Error(`Meta retornou HTTP ${response.status}${code ? ` (código ${code})` : ""}`);
+    error.code = code;
+    throw error;
+  }
   const https = (u) => (/^https:\/\//.test(u || "") ? u : "");
-  return r.data.map((p) => ({ img: https(p.media_type === "VIDEO" ? p.thumbnail_url : p.media_url), url: https(p.permalink), legenda: oneLine(p.caption, 140), video: p.media_type === "VIDEO" }))
+  return r.data.slice(0, 6).map((p) => ({ img: https(p.media_type === "VIDEO" ? p.thumbnail_url : p.media_url), url: https(p.permalink), legenda: oneLine(p.caption, 140), video: p.media_type === "VIDEO" }))
     .filter((p) => p.img && p.url);
 }
 app.get("/api/instagram", async (req, res) => {
-  try {
-    if (!ig.posts || Date.now() - ig.at > 3600e3) {
-      igPending = igPending || igFetch().then((posts) => { ig = { at: Date.now(), posts }; }).finally(() => { igPending = null; });
-      await igPending;
-    }
-  } catch (e) { console.error("[instagram]", e.message); } // falha: serve o último resultado bom (ou lista vazia)
-  res.set("Cache-Control", "public, max-age=600").json({ ok: true, posts: ig.posts || [] });
+  if (Date.now() >= ig.nextAt) {
+    igPending = igPending || igFetch()
+      .then((posts) => { ig = { nextAt: Date.now() + 3600e3, posts }; })
+      .catch((e) => {
+        if (IG_MODE === "unified" && e.code === 190) {
+          ig = { nextAt: Infinity, posts: [] };
+          console.error("[instagram] token do Unified Login inválido; reconecte a conta e atualize o token.");
+        } else {
+          // Falha temporária: mantém a última resposta e aguarda antes de tentar novamente.
+          ig.nextAt = Date.now() + 60e3;
+          console.error("[instagram]", typeof e.code === "number" ? e.message : "Falha ao consultar a Meta.");
+        }
+      }).finally(() => { igPending = null; });
+    await igPending;
+  }
+  res.set("Cache-Control", "public, max-age=600").json({ ok: true, posts: ig.posts });
 });
 
 /* gestão */
@@ -309,7 +344,7 @@ app.use((req, res) => res.status(404).sendFile(path.join(SITE_DIR, "index.html")
 if (require.main === module) {
   app.listen(PORT, () => {
     console.log(`Site em http://localhost:${PORT}`);
-    console.log(`E-mail SMTP: ${smtpOk ? "configurado" : "PENDENTE"} | comercial: ${MAIL.comercial || "PENDENTE"} | recrutamento: ${MAIL.recrutamento || Object.values(MAIL.porEmpresa).filter(Boolean).join(", ") || "PENDENTE"} | gestão: ${ADMIN_PASSWORD ? "ativa" : "PENDENTE"} | instagram: ${env("INSTAGRAM_TOKEN") ? "ativo" : "PENDENTE"}`);
+    console.log(`E-mail SMTP: ${smtpOk ? "configurado" : "PENDENTE"} | comercial: ${MAIL.comercial || "PENDENTE"} | recrutamento: ${MAIL.recrutamento || Object.values(MAIL.porEmpresa).filter(Boolean).join(", ") || "PENDENTE"} | gestão: ${ADMIN_PASSWORD ? "ativa" : "PENDENTE"} | instagram: ${igConfigured ? `configurado (${IG_MODE})` : "PENDENTE"}`);
   });
 }
 module.exports = { app, fileKind, recrutamentoPara, readVagas };

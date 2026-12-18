@@ -31,7 +31,7 @@ Atualizado em 18/12/2026. Itens vazios em `site/config.js` ficam ocultos no modo
 
 ### Conteúdo
 - [ ] Serviços da Rio Tropical e da Big (`pages/servicos.html`, hoje ocultos)
-- [ ] Fotos do **Fly 12** e do **rodoviário convencional** (hoje aparece a ilustração da estrada). Confirmar também se o ônibus 1310 é o "rodoviário 48 poltronas" e o 1370 é o micro-ônibus
+- [ ] Fly 12 e convencional usam fotos provisórias do ônibus 1310 (mesmo veículo do rodoviário, outros ângulos). Trocar quando houver fotos desses modelos
 - [ ] Política de privacidade: razões sociais completas, CNPJs e contato do encarregado de dados
 - [ ] Confirmar a grafia do endereço ("Benígno Rocha") e o ano de fundação ("Há 36 anos")
 - [ ] Cadastrar as vagas reais em `/gestao.html`

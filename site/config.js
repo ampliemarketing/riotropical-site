@@ -45,8 +45,8 @@ window.SITE_CONFIG = {
     frota: {
       "onibus-rodoviario": "/assets/img/fotos/frota-onibus-rodoviario.webp",
       "micro-onibus": "/assets/img/fotos/frota-micro-onibus.webp",
-      "fly-12": "",
-      "convencional": "",
+      "fly-12": "/assets/img/fotos/frota-fly-12.webp",
+      "convencional": "/assets/img/fotos/frota-convencional.webp",
       "van": "/assets/img/fotos/frota-van.webp",
       "double-decker": "/assets/img/fotos/frota-double-decker.webp"
     }

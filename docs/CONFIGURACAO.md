@@ -29,9 +29,30 @@ Campos vazios (`""`) são **pendentes**: aparecem destacados na prévia e ficam 
 | `api` | `""` (padrão) / `null` | `""` usa o mesmo domínio (`/api`). `null` desliga o servidor (prévia estática) |
 
 ### Instagram (6 últimos posts)
-1. Em [developers.facebook.com](https://developers.facebook.com), crie um app do tipo **Business** e adicione o produto **Instagram** (API com login do Instagram).
-2. Em *Gerar tokens de acesso*, adicione a conta @riotropicaltransportes (precisa ser conta profissional) e gere o token.
-3. Cole o token em `INSTAGRAM_TOKEN` no ambiente do servidor e reinicie. Confira em `/api/health` (`"instagram": true`) e em `/api/instagram`.
+
+**Unified Login** (novos apps da Meta)
+
+1. Confirme o acesso administrativo ao portfólio empresarial que possui o perfil profissional `@riotropicaltransportes`.
+2. No [Meta for Developers](https://developers.facebook.com/apps), selecione ou crie um app vinculado a um portfólio empresarial, com o caso de uso **Manage messaging & content on Instagram**. Abra **Customize → API setup with Unified login**.
+3. Configure a autorização do perfil, com `instagram_basic` para leitura de perfil e publicações. Em desenvolvimento, adicione a conta como Instagram Tester, aceite o convite no Instagram e use **Generate token**. Para produção, conclua a autorização e a revisão/modo Live exigidos pela Meta para a conta. Siga o [guia oficial de Unified Login](https://developers.facebook.com/documentation/instagram-platform/instagram-api-with-unified-login/get-started) para obter o Business Integration System User Access Token (SUAT).
+4. Com o SUAT, consulte `GET https://graph.facebook.com/v27.0/me/assigned_instagram_accounts?fields=id,username` usando o cabeçalho `Authorization: Bearer <TOKEN>`. Use o `id` do registro cujo `username` seja `riotropicaltransportes`, conforme a [documentação de autenticação](https://developers.facebook.com/documentation/instagram-platform/instagram-api-with-unified-login/authentication).
+5. No Portainer, configure estas variáveis e recrie o contêiner para aplicar o ambiente:
+
+   ```dotenv
+   INSTAGRAM_API_MODE=unified
+   INSTAGRAM_TOKEN=<SUAT>
+   INSTAGRAM_ACCOUNT_ID=<ID_DO_PERFIL>
+   ```
+
+6. Confira `/api/health` (a configuração deve habilitar `instagram`) e `/api/instagram` (até 6 publicações da conta autorizada). Valide as imagens, miniaturas de Reels e links na home.
+
+O site utiliza o token provisionado no ambiente. O prazo de validade do SUAT depende da configuração escolhida na Meta. Prefira um token sem expiração quando oferecido. Se houver expiração ou revogação, atualize o token no Portainer após a renovação ou reconexão pela Meta. O servidor não aplica a renovação do login antigo a esse tipo de token.
+
+**Instagram Login legado**
+
+Para um app existente que ainda usa `graph.instagram.com`, configure `INSTAGRAM_API_MODE=legacy` (padrão para instalações antigas) e mantenha `INSTAGRAM_TOKEN` com o token de 60 dias e permissão `instagram_business_basic`. Nesse modo, o servidor tenta renovar o token a cada 7 dias quando o feed é consultado. `INSTAGRAM_ACCOUNT_ID` pode ficar vazio.
+
+Os dois modos retornam o mesmo formato de feed ao navegador e usam cache por 1 hora. Sem as variáveis necessárias, a home mostra apenas o cartão do perfil. Guarde tokens exclusivamente no ambiente do servidor.
 
 ### Fotografias
 Coloque os arquivos em `site/assets/img/fotos/` e informe o caminho. Recomendado: WebP, ~1600 px de largura para o destaque e ~1000 px para frota e equipe. Isso mantém o carregamento rápido.
@@ -55,7 +76,9 @@ Copie de `server/.env.example`.
 | `SESSION_SECRET` | recomendado | Assina a sessão da gestão. Gere com `node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"`. Se vazio, muda a cada reinício e derruba a sessão |
 | `DATA_DIR` | não | Pasta das vagas (`./data`). No Docker: `/app/server/data` |
 | `TRUST_PROXY` | não | Quantos proxies há antes do Node. `1` (padrão): só Traefik/Easypanel. `2`: Cloudflare com nuvem laranja + Traefik. `0`: Node exposto direto. Errar este número faz o limite de envios valer para o site inteiro |
-| `INSTAGRAM_TOKEN` | não | Token de longa duração da API do Instagram (login do Instagram, permissão `instagram_business_basic`). Mostra os 6 últimos posts na home. O servidor renova o token sozinho a cada 7 dias e guarda a versão renovada em `DATA_DIR`. Vazio = só o cartão com link do perfil |
+| `INSTAGRAM_API_MODE` | não | `unified` para o Unified Login da Meta; `legacy` (padrão) para instalações com Instagram Login |
+| `INSTAGRAM_TOKEN` | sim, para o feed | SUAT no modo `unified`, ou token de longa duração com renovação em `DATA_DIR` no modo `legacy` |
+| `INSTAGRAM_ACCOUNT_ID` | sim, no modo `unified` | ID numérico do perfil profissional retornado por `/me/assigned_instagram_accounts` |
 
 **Regra "Sem preferência":** com endereço único de recrutamento, vai para ele. Sem ele, vai para todos os endereços por empresa configurados.
 

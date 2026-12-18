@@ -4,6 +4,7 @@ services:
   site:
     build: .
     image: riotropical-site:latest
+    pull_policy: build
     restart: unless-stopped
     environment:
       SMTP_HOST: ${SMTP_HOST:-}
@@ -19,7 +20,9 @@ services:
       EMAIL_RECRUTAMENTO_BIG: ${EMAIL_RECRUTAMENTO_BIG:-}
       ADMIN_PASSWORD: ${ADMIN_PASSWORD:-}
       SESSION_SECRET: ${SESSION_SECRET:-}
+      INSTAGRAM_API_MODE: ${INSTAGRAM_API_MODE:-legacy}
       INSTAGRAM_TOKEN: ${INSTAGRAM_TOKEN:-}
+      INSTAGRAM_ACCOUNT_ID: ${INSTAGRAM_ACCOUNT_ID:-}
       # proxies antes do Node: 1 = só Traefik (DNS sem proxy do Cloudflare); 2 = Cloudflare nuvem laranja + Traefik
       TRUST_PROXY: ${TRUST_PROXY:-1}
     volumes:

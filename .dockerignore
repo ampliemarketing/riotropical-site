@@ -6,3 +6,5 @@ pages
 server/node_modules
 server/data
 server/.env
+docker-compose.yml
+*.md

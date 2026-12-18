@@ -9,6 +9,7 @@ Atualizado em 18/12/2026. Itens vazios em `site/config.js` ficam ocultos no modo
 - [x] Fotos do ônibus rodoviário, micro-ônibus, van e double decker
 - [x] Vídeo institucional (clipe do double decker, em loop e sem áudio)
 - [x] `modo: "publico"`
+- [x] Deploy no VPS (Portainer + Traefik), prévia em https://riotropical.ampliemarketing.com
 - [x] SEO básico: `robots.txt`, `sitemap.xml`, canonical e imagem de compartilhamento (`og.jpg`)
 
 ## Depende de você
@@ -23,9 +24,9 @@ Atualizado em 18/12/2026. Itens vazios em `site/config.js` ficam ocultos no modo
 - [ ] Gerar o `INSTAGRAM_TOKEN` (passo a passo em [CONFIGURACAO.md](CONFIGURACAO.md#instagram-6-últimos-posts)). Sem ele, a home mostra só o cartão do perfil
 
 ### Domínio
-- [ ] Registro.br: apontar `riotropical.com.br` e `www` para o IP da VPS (ou usar os nameservers do Cloudflare)
-- [ ] Depois do DNS: ativar o domínio no proxy da VPS (veja [DEPLOY.md](DEPLOY.md))
-- [ ] Se usar o Cloudflare com nuvem laranja: `TRUST_PROXY=2`
+- [ ] Registro.br: usar os nameservers do Cloudflare (recomendado) e apontar `riotropical.com.br` e `www` para `147.79.111.2` (passo a passo em [DEPLOY.md](DEPLOY.md))
+- [ ] Depois do DNS: Portainer → stack `riotropical-site` → Pull and redeploy (emite o certificado)
+- [ ] Se **não** usar o Cloudflare no domínio: mudar `TRUST_PROXY` para `1` na stack
 
 ### Conteúdo
 - [ ] Serviços da Rio Tropical e da Big (`pages/servicos.html`, hoje ocultos)

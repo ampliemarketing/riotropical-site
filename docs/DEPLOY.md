@@ -1,20 +1,26 @@
 # Deploy
 
-O projeto roda como **um único serviço Node** que serve o site estático e a API. Não há banco de dados: as vagas ficam em `server/data/vagas.json`.
+O projeto roda como **um único serviço Node** que serve o site estático e a API. Não há banco de dados: as vagas ficam em `vagas.json`, no volume `dados`.
 
-## Easypanel (Hostinger VPS)
+## Produção atual: Portainer no VPS da Amplie
 
-1. Crie um **App** apontando para este repositório, com build pelo `Dockerfile` da raiz.
-2. Em **Environment**, cadastre as variáveis de [`server/.env.example`](../server/.env.example) (veja [CONFIGURACAO.md](CONFIGURACAO.md)).
-3. Em **Mounts**, crie um **volume** em `/app/server/data`. Sem ele, as vagas se perdem a cada novo deploy.
-4. Em **Domains**, aponte o domínio para a porta `3000` e ative HTTPS.
-5. Confirme com `GET https://seu-dominio/api/health`. A resposta mostra se o envio e a gestão estão configurados:
+- **Stack:** `riotropical-site` no Portainer (`portainer.ampliemarketing.com`), criada a partir deste repositório Git (`main`, arquivo `docker-compose.yml`).
+- **Rede:** o Traefik da rede `web` cuida do HTTPS (Let's Encrypt, `myresolver`). O Cloudflare fica na frente (nuvem laranja), por isso `TRUST_PROXY=2`.
+- **Endereços:**
+  - Prévia: `https://riotropical.ampliemarketing.com` (DNS no Cloudflare, zona ampliemarketing.com)
+  - Final: `https://riotropical.com.br` (`www` redireciona para sem www)
+- **Variáveis:** definidas na tela da stack, no Portainer. A lista e a explicação de cada uma estão em [CONFIGURACAO.md](CONFIGURACAO.md) e em `server/.env.example`.
 
-```json
-{"ok":true,"envio":{"orcamento":true,"curriculo":true},"gestao":true}
-```
+### Atualizar o site
+1. Commit e push na `main`.
+2. Portainer → Stacks → `riotropical-site` → **Pull and redeploy** (marque "Re-pull image" se quiser reconstruir do zero).
+3. Confira `https://<domínio>/api/health`.
 
-> Atrás do proxy do Easypanel, mantenha `TRUST_PROXY=1`. Ele é necessário para que o limite de tentativas por IP funcione e para o cookie `Secure` da gestão.
+### Ligar o domínio final (quando o registro.br estiver acessível)
+1. Recomendado: no Cloudflare, adicione a zona `riotropical.com.br` e troque os nameservers no registro.br pelos que o Cloudflare indicar. É o padrão dos outros sites do VPS e mantém `TRUST_PROXY=2` correto.
+2. Crie os registros `A` de `riotropical.com.br` e `www` → `147.79.111.2`, com proxy ligado (nuvem laranja).
+3. No Portainer, **Pull and redeploy** a stack para o Traefik emitir o certificado.
+4. Se preferir usar o DNS do registro.br sem Cloudflare, aponte os mesmos registros `A` e mude `TRUST_PROXY` para `1` na stack.
 
 ## Docker local
 
@@ -31,12 +37,12 @@ cd server && npm ci --omit=dev && npm start
 
 Use um gerenciador de processos (systemd, pm2) e um proxy reverso com HTTPS (nginx, Caddy).
 
-## Atualizar o site
+## Atualizar conteúdo
 
-- **Conteúdo público** (contatos, redes, fotos): edite `site/config.js`, faça commit e redeploy.
-- **Textos/páginas:** edite `pages/`, rode `python3 tools/build.py`, commite `pages/` e `site/`.
-- **Segredos:** só no ambiente do servidor. Nunca versione o `.env`.
+- **Conteúdo público** (contatos, redes, fotos): edite `site/config.js`, commit e redeploy.
+- **Textos/páginas:** edite `pages/`, rode `node tools/build.js`, commite `pages/` e `site/`.
+- **Segredos:** só nas variáveis da stack. Nunca versione o `.env`.
 
 ## Backup
 
-Só há um dado persistente: `server/data/vagas.json`. Inclua o volume no backup do Easypanel/VPS.
+O único dado persistente é o volume `dados` da stack (`vagas.json` e o token renovado do Instagram). Inclua-o no backup do VPS.

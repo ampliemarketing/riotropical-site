@@ -26,8 +26,7 @@ Atualizado em 18/12/2026. Itens vazios em `site/config.js` ficam ocultos no modo
 ### Domínio
 - [ ] Hoje `riotropical.com.br` está no Cloudflare de **outra conta** (responde página vazia). Descobrir quem administra e, no registro.br, trocar os nameservers ou apontar o DNS
 - [ ] Registro.br: apontar `riotropical.com.br` e `www` para `147.79.111.2`, sem proxy do Cloudflare (passo a passo em [DEPLOY.md](DEPLOY.md))
-- [ ] Depois do DNS: Portainer → stack `riotropical-site` → Update the stack (emite o certificado)
-- [ ] Dar permissão de push no repositório `ampliemarketing/riotropical-site` à conta usada aqui (Louizricard), para enviar os commits locais e migrar a stack para Git
+- [ ] Depois do DNS: Portainer → stack `riotropical-site` → Pull and redeploy (emite o certificado)
 
 ### Conteúdo
 - [ ] Serviços da Rio Tropical e da Big (`pages/servicos.html`, hoje ocultos)

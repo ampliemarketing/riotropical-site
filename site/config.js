@@ -9,17 +9,17 @@
    ============================================================ */
 window.SITE_CONFIG = {
   // "previa" mostra os itens pendentes destacados; "publico" mostra só o conteúdo validado.
-  modo: "previa",
+  modo: "publico",
 
   // Dado institucional de referência (2026). Atualize quando necessário.
   anosDeHistoria: 36,
 
   contato: {
-    whatsappComercial: "",      // somente dígitos com DDI e DDD. Ex.: "5564999999999"
-    telefone: "",               // texto de exibição. Ex.: "(64) 3600-0000"
+    whatsappComercial: "556436210512",      // somente dígitos com DDI e DDD. Ex.: "5564999999999"
+    telefone: "(64) 3621-0512", // texto de exibição. Ex.: "(64) 3600-0000"
     email: "",                  // e-mail comercial exibido no site
-    endereco: "",               // Ex.: "Rua X, 123 — Bairro, Rio Verde/GO"
-    mapaUrl: ""                 // link do Google Maps (opcional)
+    endereco: "R. Benígno Rocha, Qd 3, Lt 01 — Vila Mariana, Rio Verde/GO, 75906-610",
+    mapaUrl: "https://www.google.com/maps/search/?api=1&query=R.+Ben%C3%ADgno+Rocha+Vila+Mariana+Rio+Verde+GO+75906-610"
   },
 
   whatsapp: {
@@ -28,29 +28,27 @@ window.SITE_CONFIG = {
   },
 
   redes: {
-    instagram: "",              // URL completa do perfil oficial
+    instagram: "https://www.instagram.com/riotropicaltransportes/", // URL completa do perfil oficial
     facebook: "",
     linkedin: "",
-    youtube: "",
-    // Feed incorporado: URL de iframe de um serviço de widget (ex.: Behold, LightWidget, SnapWidget).
-    // Vazio = exibe o layout de links para as redes.
-    feedEmbedUrl: ""
+    youtube: ""
+    // Os 6 últimos posts do Instagram vêm do servidor (INSTAGRAM_TOKEN no .env).
   },
 
   midia: {
     // Caminhos das fotografias reais (ex.: "assets/img/fotos/operacao.webp").
-    fotoDestaque: "",
-    fotoHistoria: "",
-    fotoEquipe: "",
+    fotoDestaque: "/assets/img/fotos/destaque.webp",
+    fotoHistoria: "/assets/img/fotos/historia.webp",
+    fotoEquipe: "/assets/img/fotos/equipe.webp",
     // Vídeo institucional: link do YouTube/Vimeo ou arquivo .mp4.
-    videoInstitucional: "",
+    videoInstitucional: "/assets/video/institucional.mp4",
     frota: {
-      "onibus-rodoviario": "",
-      "micro-onibus": "",
+      "onibus-rodoviario": "/assets/img/fotos/frota-onibus-rodoviario.webp",
+      "micro-onibus": "/assets/img/fotos/frota-micro-onibus.webp",
       "fly-12": "",
       "convencional": "",
-      "van": "",
-      "double-decker": ""
+      "van": "/assets/img/fotos/frota-van.webp",
+      "double-decker": "/assets/img/fotos/frota-double-decker.webp"
     }
   },
 

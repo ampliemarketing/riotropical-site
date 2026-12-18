@@ -5,7 +5,9 @@
   "main": "index.js",
   "scripts": {
     "start": "node index.js",
-    "test:smtp": "node ../tests/smtp-sink.js"
+    "test:smtp": "node ../tests/smtp-sink.js",
+    "test": "node --test ../tests/server.test.js",
+    "build": "node ../tools/build.js"
   },
   "author": "",
   "license": "ISC",

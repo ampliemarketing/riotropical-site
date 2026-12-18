@@ -1,33 +1,40 @@
 # Pendências para publicar
 
-Marque conforme for validando. Tudo o que está pendente aparece destacado na prévia (`modo: "previa"`).
+Atualizado em 18/12/2026. Itens vazios em `site/config.js` ficam ocultos no modo público. Para revê-los destacados, abra o site com `?modo=previa`.
 
-## Dados (`site/config.js`)
-- [ ] WhatsApp comercial (número oficial)
-- [ ] Telefone, e-mail e endereço oficiais
-- [ ] Perfis das redes sociais (Instagram, Facebook etc.)
-- [ ] Widget do feed de redes (`redes.feedEmbedUrl`), opcional
-- [ ] Fotografia de destaque da home
-- [ ] Fotografia da equipe
-- [ ] Fotos dos 6 veículos
-- [ ] Vídeo institucional
+## Feito
+- [x] WhatsApp comercial, telefone e endereço (com link do mapa)
+- [x] Instagram (único perfil exibido) e grade dos 6 últimos posts (falta o token, abaixo)
+- [x] Foto de destaque, foto da equipe, vista aérea em Nossa história
+- [x] Fotos do ônibus rodoviário, micro-ônibus, van e double decker
+- [x] Vídeo institucional (clipe do double decker, em loop e sem áudio)
+- [x] `modo: "publico"`
+- [x] SEO básico: `robots.txt`, `sitemap.xml`, canonical e imagem de compartilhamento (`og.jpg`)
 
-## Servidor (`server/.env`)
-- [ ] SMTP (host, usuário, senha) e `MAIL_FROM`
-- [ ] `EMAIL_COMERCIAL`
-- [ ] E-mail(s) de recrutamento (único ou por empresa)
-- [ ] `ADMIN_PASSWORD` e `SESSION_SECRET`
-- [ ] Volume em `/app/server/data` (Easypanel)
+## Depende de você
 
-## Conteúdo
-- [ ] Serviços da Rio Tropical (`pages/servicos.html`)
-- [ ] Serviços da Big (`pages/servicos.html`)
-- [ ] Cadastrar vagas reais em `/gestao.html`
-- [ ] Revisar a política de privacidade (razões sociais, CNPJs, encarregado de dados, prazo de retenção)
-- [ ] Confirmar o ano de fundação da Rio Tropical (hoje exibido como "Há 36 anos")
+### Para os formulários enviarem e-mail (o site já está no ar sem isso, mas os formulários respondem "não foi possível enviar")
+- [ ] Conta de e-mail de envio (ex.: `site@riotropical.com.br` na Hostinger): `SMTP_USER`, `SMTP_PASS`, `MAIL_FROM`
+- [ ] `EMAIL_COMERCIAL` (recebe os orçamentos)
+- [ ] E-mail(s) de recrutamento: um único ou um por empresa
+- [ ] E-mail comercial **exibido** no site (`contato.email` em `config.js`), se quiser mostrar
 
-## Antes de ir ao ar
-- [ ] `modo: "publico"` em `site/config.js`
+### Instagram
+- [ ] Gerar o `INSTAGRAM_TOKEN` (passo a passo em [CONFIGURACAO.md](CONFIGURACAO.md#instagram-6-últimos-posts)). Sem ele, a home mostra só o cartão do perfil
+
+### Domínio
+- [ ] Registro.br: apontar `riotropical.com.br` e `www` para o IP da VPS (ou usar os nameservers do Cloudflare)
+- [ ] Depois do DNS: ativar o domínio no proxy da VPS (veja [DEPLOY.md](DEPLOY.md))
+- [ ] Se usar o Cloudflare com nuvem laranja: `TRUST_PROXY=2`
+
+### Conteúdo
+- [ ] Serviços da Rio Tropical e da Big (`pages/servicos.html`, hoje ocultos)
+- [ ] Fotos do **Fly 12** e do **rodoviário convencional** (hoje aparece a ilustração da estrada). Confirmar também se o ônibus 1310 é o "rodoviário 48 poltronas" e o 1370 é o micro-ônibus
+- [ ] Política de privacidade: razões sociais completas, CNPJs e contato do encarregado de dados
+- [ ] Confirmar a grafia do endereço ("Benígno Rocha") e o ano de fundação ("Há 36 anos")
+- [ ] Cadastrar as vagas reais em `/gestao.html`
+
+## Antes de divulgar
 - [ ] Teste real: orçamento e currículo chegam nas caixas corretas
-- [ ] Conferir `/api/health` em produção
-- [ ] Testar WhatsApp flutuante no celular
+- [ ] `https://riotropical.com.br/api/health` mostra `envio`, `gestao` e `instagram` como `true`
+- [ ] WhatsApp flutuante no celular

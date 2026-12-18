@@ -1,5 +1,15 @@
 # Testes
 
+## Testes rápidos do servidor
+
+```bash
+cd server && npm test
+```
+
+Cobrem validação do anexo (PDF/DOCX reais x arquivo renomeado), roteamento do currículo por empresa, leitura segura de `vagas.json`, login da gestão, ciclo de uma vaga e a página 404. Rodam em menos de 1 s, sem SMTP nem navegador.
+
+## Teste ponta a ponta
+
 Há um teste **ponta a ponta** (`tests/e2e.py`, Playwright) que cobre navegação, gestão de vagas, candidatura com anexo, orçamento e layout mobile, com um SMTP local de captura (`tests/smtp-sink.js`). Os e-mails capturados são lidos e conferidos (destinatário, assunto e anexo).
 
 ## Pré-requisitos

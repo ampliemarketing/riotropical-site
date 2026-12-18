@@ -16,7 +16,7 @@ Navegador ──► Express (server/index.js)
 | Decisão | Por quê | Custo / limite |
 |---|---|---|
 | **HTML/CSS/JS puros**, sem framework nem bundler | Site institucional de 6 páginas; carregamento rápido, nenhuma dependência de build, fácil de manter por qualquer pessoa | Cabeçalho, rodapé e menu são montados por JS (`app.js`). Sem JS, o miolo das páginas aparece, mas sem menu. Para SEO o conteúdo principal está no HTML estático |
-| **`pages/` → `site/`** via `tools/build.py` | Evita repetir o `<head>` em 7 arquivos | Dois diretórios para entender. Os gerados são versionados porque o servidor os serve direto |
+| **`pages/` → `site/`** via `tools/build.js` | Evita repetir o `<head>` em 7 arquivos | Dois diretórios para entender. Os gerados são versionados porque o servidor os serve direto |
 | **Um servidor Node** em vez de funções serverless ou PHP | Mesmo deploy (Docker/Easypanel) que os outros projetos do estúdio; envio de e-mail com anexo e sessão de gestão exigem backend | Precisa de um processo Node rodando |
 | **Vagas em arquivo JSON** | Poucas vagas, um único editor, zero infraestrutura | Não serve para várias instâncias ou muitas gravações simultâneas. Escrita é atômica (arquivo temporário + `rename`). Se crescer, migrar para SQLite/Postgres mantendo as mesmas rotas |
 | **Currículo em memória, enviado por e-mail** | Não armazena dados pessoais no servidor (menor risco LGPD) | Se o SMTP falhar, o envio falha e o candidato tenta de novo. Nada fica guardado |

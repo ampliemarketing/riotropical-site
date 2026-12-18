@@ -38,11 +38,11 @@
 
   var page = document.body.getAttribute("data-page") || "";
   var NAV = [
-    ["inicio", "index.html", "Início"],
-    ["historia", "nossa-historia.html", "Nossa história"],
-    ["servicos", "servicos.html", "Serviços"],
-    ["trabalhe", "trabalhe-conosco.html", "Trabalhe conosco"],
-    ["contato", "contato.html", "Contato"]
+    ["inicio", "/index.html", "Início"],
+    ["historia", "/nossa-historia.html", "Nossa história"],
+    ["servicos", "/servicos.html", "Serviços"],
+    ["trabalhe", "/trabalhe-conosco.html", "Trabalhe conosco"],
+    ["contato", "/contato.html", "Contato"]
   ];
   var SOCIAL = [
     ["instagram", "Instagram"], ["facebook", "Facebook"], ["linkedin", "LinkedIn"], ["youtube", "YouTube"]
@@ -53,7 +53,7 @@
     ["big", "Big Fretamento e Transportes"]
   ];
   function logo(slug, alt, h) {
-    return '<img src="assets/img/logo-' + slug + '.webp" alt="' + esc(alt) + '"' + (h ? ' height="' + h + '"' : "") + ' loading="lazy" decoding="async">';
+    return '<img src="/assets/img/logo-' + slug + '.webp" alt="' + esc(alt) + '"' + (h ? ' height="' + h + '"' : "") + ' loading="lazy" decoding="async">';
   }
 
   /* ---------- cabeçalho, rodapé, WhatsApp ---------- */
@@ -67,11 +67,11 @@
       return '<a href="' + n[1] + '"' + (page === n[0] ? ' aria-current="page"' : "") + ">" + n[2] + "</a>";
     }).join("");
     return bar + '<header class="hdr" id="hdr"><div class="wrap hdr__in">' +
-      '<a class="hdr__logo" href="index.html" aria-label="Rio Tropical Transportes — página inicial">' +
-      '<img src="assets/img/logo-rio-tropical.webp" alt="Rio Tropical Transportes" width="112" height="56"></a>' +
+      '<a class="hdr__logo" href="/index.html" aria-label="Rio Tropical Transportes — página inicial">' +
+      '<img src="/assets/img/logo-rio-tropical.webp" alt="Rio Tropical Transportes" width="112" height="56"></a>' +
       '<button class="burger" type="button" aria-label="Abrir menu" aria-expanded="false" aria-controls="nav"><span></span></button>' +
       '<nav class="nav" id="nav" aria-label="Menu principal">' + links +
-      '<a class="btn" href="contato.html#orcamento">Solicite um orçamento</a></nav></div></header>';
+      '<a class="btn" href="/contato.html#orcamento">Solicite um orçamento</a></nav></div></header>';
   }
 
   function contactItems() {
@@ -97,18 +97,18 @@
       '<p class="ftr__phrase">Rio Tropical, Mimo e Big. União, compromisso e respeito em cada caminho.</p>' +
       '<div class="ftr__grid">' +
       '<div><h4>Navegação</h4><ul>' + NAV.map(function (n) { return '<li><a href="' + n[1] + '">' + n[2] + "</a></li>"; }).join("") + "</ul></div>" +
-      (contactItems() ? "<div><h4>Contato</h4><ul>" + contactItems() + "</ul></div>" : '<div class="pend" data-pend-label="contatos oficiais"><h4>Contato</h4><ul><li><a href="contato.html">Fale conosco</a></li></ul></div>') +
+      (contactItems() ? "<div><h4>Contato</h4><ul>" + contactItems() + "</ul></div>" : '<div class="pend" data-pend-label="contatos oficiais"><h4>Contato</h4><ul><li><a href="/contato.html">Fale conosco</a></li></ul></div>') +
       '<div' + (hasSocial ? "" : ' class="pend" data-pend-label="links das redes"') + "><h4>Redes sociais</h4><ul>" + socialLinksList() + "</ul></div>" +
-      '<div><h4>Institucional</h4><ul><li><a href="trabalhe-conosco.html">Trabalhe conosco</a></li><li><a href="privacidade.html">Política de privacidade</a></li></ul></div>' +
+      '<div><h4>Institucional</h4><ul><li><a href="/trabalhe-conosco.html">Trabalhe conosco</a></li><li><a href="/privacidade.html">Política de privacidade</a></li></ul></div>' +
       "</div>" +
       '<div class="ftr__bottom"><span>© ' + new Date().getFullYear() + " Rio Tropical Transportes · Mimo Agência de Turismo Sociedade Unipessoal · Big Fretamento e Transportes Ltda.</span>" +
-      '<a href="privacidade.html">Política de privacidade</a></div>' +
+      '<a href="/privacidade.html">Política de privacidade</a></div>' +
       "</div></footer>";
   }
 
   function waFloat() {
     if (!waNum && !PREVIA) return "";
-    var href = waNum ? waLink() : "contato.html#orcamento";
+    var href = waNum ? waLink() : "/contato.html#orcamento";
     return '<a class="wa-float' + (waNum ? "" : "") + '" href="' + href + '"' + (waNum ? ' target="_blank" rel="noopener"' : ' title="Número do WhatsApp comercial pendente"') +
       ' aria-label="' + esc(W.rotulo || "Solicite seu orçamento") + ' pelo WhatsApp">' + I.wa + "<span>" + esc(W.rotulo || "Solicite seu orçamento") + "</span></a>";
   }
@@ -146,7 +146,7 @@
   $$("[data-wa]").forEach(function (a) {
     var msg = a.getAttribute("data-wa") || W.mensagem;
     if (waNum) { a.href = waLink(msg); a.target = "_blank"; a.rel = "noopener"; }
-    else { a.href = "contato.html#orcamento"; if (PREVIA) a.title = "Número do WhatsApp comercial pendente — por ora leva ao formulário"; }
+    else { a.href = "/contato.html#orcamento"; if (PREVIA) a.title = "Número do WhatsApp comercial pendente — por ora leva ao formulário"; }
   });
 
   // Fotografias / vídeo
@@ -167,7 +167,9 @@
     if (m) return '<iframe src="https://www.youtube-nocookie.com/embed/' + m[1] + '" title="Vídeo institucional" allow="accelerometer; encrypted-media; picture-in-picture" allowfullscreen loading="lazy"></iframe>';
     var v = url.match(/vimeo\.com\/(\d+)/);
     if (v) return '<iframe src="https://player.vimeo.com/video/' + v[1] + '" title="Vídeo institucional" allow="fullscreen; picture-in-picture" allowfullscreen loading="lazy"></iframe>';
-    return '<video src="' + esc(url) + '" controls preload="metadata" playsinline></video>';
+    // clipe curto sem áudio: toca em loop, exceto para quem pede menos movimento
+    var calmo = window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches;
+    return '<video src="' + esc(url) + '" poster="/assets/img/fotos/video-poster.webp" muted playsinline preload="metadata" aria-label="Ônibus double decker da Rio Tropical"' + (calmo ? " controls" : " autoplay loop") + "></video>";
   }
   $$("[data-video]").forEach(function (sec) {
     var url = M.videoInstitucional;
@@ -179,7 +181,6 @@
   if (socialBox) {
     var tiles = SOCIAL.filter(function (s) { return R[s[0]]; });
     var html = "";
-    if (R.feedEmbedUrl) html += '<div class="feed"><iframe src="' + esc(R.feedEmbedUrl) + '" title="Feed das redes sociais" loading="lazy"></iframe></div>';
     if (tiles.length) {
       html += '<div class="social-grid">' + tiles.map(function (s) {
         var handle = R[s[0]].replace(/^https?:\/\/(www\.)?/, "").replace(/\/$/, "");
@@ -228,6 +229,17 @@
       .catch(function () { return false; })
       .finally(function () { clearTimeout(t); });
     return apiReady;
+  }
+  // Feed do Instagram: últimos 6 posts servidos por /api/instagram (vazio = só o link do perfil)
+  if (socialBox && API_BASE !== null) {
+    fetch(API_BASE + "/instagram").then(function (r) { return r.ok ? r.json() : null; }).then(function (j) {
+      var posts = (j && j.posts) || []; if (!posts.length) return;
+      socialBox.insertAdjacentHTML("afterbegin", '<div class="ig-grid">' + posts.slice(0, 6).map(function (p) {
+        return '<a class="ig" href="' + esc(p.url) + '" target="_blank" rel="noopener" aria-label="' + esc(p.legenda || "Ver publicação no Instagram") + '">' +
+          '<img src="' + esc(p.img) + '" alt="" loading="lazy" decoding="async">' + (p.video ? '<span class="ig__play" aria-hidden="true">▶</span>' : "") + "</a>";
+      }).join("") + "</div>");
+      var sec = socialBox.closest("section"); if (sec) sec.hidden = false;
+    }).catch(function () {});
   }
   window.RT = { api: API_BASE, detectApi: detectApi, esc: esc, PREVIA: PREVIA, I: I, store: store, $: $, $$: $$ };
 
@@ -285,8 +297,8 @@
       btn.disabled = true; btn.textContent = "Enviando…";
       detectApi().then(function (ok) {
         if (!ok) {
-          notice.className = "notice info";
-          notice.textContent = "Prévia sem servidor de envio: este formulário passa a enviar após a configuração do serviço de e-mail. Nenhum dado foi enviado.";
+          if (PREVIA) { notice.className = "notice info"; notice.textContent = "Prévia sem servidor de envio: este formulário passa a enviar após a configuração do serviço de e-mail. Nenhum dado foi enviado."; }
+          else { notice.className = "notice fail"; notice.textContent = opts.fail; }
           return;
         }
         return fetch(API_BASE + opts.endpoint, { method: "POST", body: new FormData(form) })

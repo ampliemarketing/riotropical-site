@@ -45,4 +45,4 @@ Use um gerenciador de processos (systemd, pm2) e um proxy reverso com HTTPS (ngi
 
 ## Backup
 
-O único dado persistente é o volume `dados` da stack (`vagas.json` e o token renovado do Instagram). Inclua-o no backup do VPS.
+O único dado persistente é o volume `dados` da stack (`vagas.json`, `instagram.json` para o token legado e `instagram-unified.json` para a conexão via Unified Login). Inclua-o no backup do VPS e restrinja o acesso, pois contém credenciais.

@@ -41,6 +41,14 @@ const transport = smtpOk ? nodemailer.createTransport({
 
 const ADMIN_PASSWORD = env("ADMIN_PASSWORD");
 const SESSION_SECRET = env("SESSION_SECRET") || crypto.randomBytes(32).toString("hex");
+const IG_MODE = env("INSTAGRAM_API_MODE", "legacy");
+const IG_TOKEN = env("INSTAGRAM_TOKEN");
+const IG_ACCOUNT_ID = env("INSTAGRAM_ACCOUNT_ID");
+const IG_APP_ID = env("INSTAGRAM_APP_ID"), IG_APP_SECRET = env("INSTAGRAM_APP_SECRET");
+const IG_CONFIG_ID = env("INSTAGRAM_CONFIG_ID");
+const IG_REDIRECT_URI = env("INSTAGRAM_REDIRECT_URI");
+const IG_USERNAME = env("INSTAGRAM_USERNAME", "riotropicaltransportes").toLowerCase();
+const igConfigured = () => IG_MODE === "unified" ? !!igUnifiedCredentials() : IG_MODE === "legacy" && !!(IG_TOKEN || igSaved()?.token);
 
 const EMPRESAS = ["Rio Tropical", "Mimo", "Big", "Sem preferência"];
 
@@ -136,7 +144,7 @@ app.get("/api/health", (req, res) => {
       curriculo: smtpOk && (isEmail(MAIL.recrutamento) || Object.values(MAIL.porEmpresa).some(isEmail))
     },
     gestao: !!ADMIN_PASSWORD,
-    instagram: !!env("INSTAGRAM_TOKEN")
+    instagram: igConfigured() && ig.nextAt !== Infinity
   });
 });
 
@@ -231,36 +239,189 @@ app.get("/api/vagas", (req, res) => {
   res.set("Cache-Control", "no-store").json({ ok: true, vagas });
 });
 
-/* Instagram: últimos 6 posts. Token de longa duração (60 dias) renovado sozinho a cada 7 dias e guardado em DATA_DIR. */
+/* Instagram: últimos 6 posts via Unified Login ou Instagram Login legado. */
 const IG_FILE = path.join(DATA_DIR, "instagram.json");
+const IG_UNIFIED_FILE = path.join(DATA_DIR, "instagram-unified.json");
 const IG_API = "https://graph.instagram.com";
-let ig = { at: 0, posts: null }, igPending = null;
-async function igFetch() {
-  const base = env("INSTAGRAM_TOKEN"); if (!base) return [];
-  let t; try { t = JSON.parse(fs.readFileSync(IG_FILE, "utf8")); } catch { /* primeira execução */ }
+const IG_UNIFIED_API = "https://graph.facebook.com/v27.0";
+let ig = { nextAt: 0, posts: [] }, igPending = null;
+function igSaved(file = IG_FILE) { try { return JSON.parse(fs.readFileSync(file, "utf8")); } catch { return null; } }
+function igUnifiedCredentials() {
+  if (IG_TOKEN) return /^\d+$/.test(IG_ACCOUNT_ID) ? { token: IG_TOKEN, accountId: IG_ACCOUNT_ID } : null;
+  const saved = igSaved(IG_UNIFIED_FILE);
+  if (!saved?.token || !/^\d+$/.test(saved.accountId) || saved.username !== IG_USERNAME ||
+      saved.appId !== IG_APP_ID || saved.configId !== IG_CONFIG_ID ||
+      (saved.expiresAt && saved.expiresAt <= Date.now())) return null;
+  return saved;
+}
+async function igLegacyToken() {
+  const base = IG_TOKEN;
+  let t = igSaved();
   if (!t || t.base !== base) t = { base, token: base, renovadoEm: 0 }; // token novo no ambiente substitui o salvo
   if (Date.now() - t.renovadoEm > 7 * 864e5) {
     try {
-      const r = await (await fetch(`${IG_API}/refresh_access_token?grant_type=ig_refresh_token&access_token=${encodeURIComponent(t.token)}`)).json();
-      if (!r.access_token) throw new Error((r.error && r.error.message) || "sem access_token");
+      const response = await fetch(`${IG_API}/refresh_access_token?grant_type=ig_refresh_token&access_token=${encodeURIComponent(t.token)}`, { signal: AbortSignal.timeout(10000) });
+      const r = await response.json();
+      if (!response.ok || !r.access_token) throw new Error("Meta recusou a renovação do token");
       t.token = r.access_token; t.renovadoEm = Date.now();
-    } catch (e) { console.error("[instagram] renovação do token falhou:", e.message); t.renovadoEm = Date.now() - 6 * 864e5; } // tenta de novo em 1 dia
+    } catch { console.error("[instagram] falha ao renovar o token legado."); t.renovadoEm = Date.now() - 6 * 864e5; } // tenta de novo em 1 dia
     fs.writeFileSync(IG_FILE, JSON.stringify(t));
   }
-  const r = await (await fetch(`${IG_API}/me/media?fields=media_type,media_url,thumbnail_url,permalink,caption&limit=6&access_token=${encodeURIComponent(t.token)}`)).json();
-  if (!Array.isArray(r.data)) throw new Error((r.error && r.error.message) || "resposta inesperada");
+  return t.token;
+}
+async function igFetch() {
+  const unified = IG_MODE === "unified";
+  const credentials = unified ? igUnifiedCredentials() : null;
+  if (unified ? !credentials : !igConfigured()) return [];
+  const endpoint = unified ? `${IG_UNIFIED_API}/${credentials.accountId}/media` : `${IG_API}/me/media`;
+  const token = unified ? credentials.token : await igLegacyToken();
+  return igFetchMedia(endpoint, token, unified);
+}
+async function igMetaJson(url, options = {}) {
+  const response = await fetch(url, { ...options, signal: AbortSignal.timeout(10000) });
+  const r = await response.json();
+  if (!response.ok || r.error) {
+    const code = Number(r.error?.code) || 0;
+    const error = new Error(`Meta retornou HTTP ${response.status}${code ? ` (código ${code})` : ""}`);
+    error.code = code;
+    throw error;
+  }
+  return r;
+}
+async function igFetchMedia(endpoint, token, unified) {
+  const url = new URL(endpoint);
+  url.searchParams.set("fields", "media_type,media_url,thumbnail_url,permalink,caption");
+  url.searchParams.set("limit", "6");
+  // O SUAT do Unified Login é gerenciado pela Meta e não usa a renovação de Instagram Login.
+  const options = {};
+  if (unified) options.headers = { Authorization: `Bearer ${token}` };
+  else url.searchParams.set("access_token", token);
+  const r = await igMetaJson(url, options);
+  if (!Array.isArray(r.data)) throw new Error("Resposta de mídia inválida");
   const https = (u) => (/^https:\/\//.test(u || "") ? u : "");
-  return r.data.map((p) => ({ img: https(p.media_type === "VIDEO" ? p.thumbnail_url : p.media_url), url: https(p.permalink), legenda: oneLine(p.caption, 140), video: p.media_type === "VIDEO" }))
+  return r.data.slice(0, 6).map((p) => ({ img: https(p.media_type === "VIDEO" ? p.thumbnail_url : p.media_url), url: https(p.permalink), legenda: oneLine(p.caption, 140), video: p.media_type === "VIDEO" }))
     .filter((p) => p.img && p.url);
 }
-app.get("/api/instagram", async (req, res) => {
+/* Conectar o Instagram sem senha: o dono abre /instagram/conectar no celular e clica em Permitir.
+   Só aceita a conta IG_USERNAME, então um visitante não consegue trocar o feed pela conta dele. */
+function igConnectOn() {
+  if (!IG_APP_ID || !IG_APP_SECRET) return false;
+  if (IG_MODE === "legacy") return true;
+  if (IG_MODE !== "unified" || !IG_CONFIG_ID || IG_TOKEN) return false;
   try {
-    if (!ig.posts || Date.now() - ig.at > 3600e3) {
-      igPending = igPending || igFetch().then((posts) => { ig = { at: Date.now(), posts }; }).finally(() => { igPending = null; });
-      await igPending;
+    const url = new URL(IG_REDIRECT_URI);
+    return url.protocol === "https:" && url.pathname === "/instagram/retorno" &&
+      !url.username && !url.password && !url.search && !url.hash;
+  } catch { return false; }
+}
+const igRequestOrigin = (req) => `${req.protocol}://${req.get("host")}`;
+const igRedirect = (req) => IG_MODE === "unified" ? IG_REDIRECT_URI : `${igRequestOrigin(req)}/instagram/retorno`;
+const igPage = (res, status, msg) => res.status(status).type("html").send(`<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>Instagram</title><p style="font:18px system-ui;max-width:32em;margin:3em auto;padding:0 1em">${esc(msg)}</p>`);
+app.use("/instagram", (req, res, next) => {
+  res.set({ "Cache-Control": "no-store", "Referrer-Policy": "no-referrer" });
+  next();
+});
+app.get("/instagram/conectar", (req, res) => {
+  if (!igConnectOn()) return igPage(res, 404, "Conexão do Instagram indisponível.");
+  const unified = IG_MODE === "unified";
+  if (unified && igRequestOrigin(req) !== new URL(IG_REDIRECT_URI).origin) {
+    return res.redirect(new URL("/instagram/conectar", IG_REDIRECT_URI).href);
+  }
+  const state = crypto.randomBytes(16).toString("hex");
+  const url = new URL(unified ? "https://www.facebook.com/dialog/oauth" : "https://www.instagram.com/oauth/authorize");
+  const params = { client_id: IG_APP_ID, redirect_uri: igRedirect(req), response_type: "code", state };
+  if (unified) Object.assign(params, { config_id: IG_CONFIG_ID, display: "popup", prompt: "login" });
+  else Object.assign(params, { scope: "instagram_business_basic", enable_fb_login: "0", force_reauth: "true" });
+  for (const [k, v] of Object.entries(params)) url.searchParams.set(k, v);
+  res.set("Set-Cookie", `rt_ig=${state}; Path=/instagram; HttpOnly; SameSite=Lax; Max-Age=900${req.secure ? "; Secure" : ""}`).redirect(url.href);
+});
+
+async function igUnifiedAuthorize(code) {
+  const exchange = new URL(`${IG_UNIFIED_API}/oauth/access_token`);
+  for (const [k, v] of Object.entries({ client_id: IG_APP_ID, client_secret: IG_APP_SECRET, redirect_uri: IG_REDIRECT_URI, code })) exchange.searchParams.set(k, v);
+  const result = await igMetaJson(exchange);
+  const token = result.access_token;
+  if (typeof token !== "string" || !token) throw new Error("Código recusado");
+  const auth = { headers: { Authorization: `Bearer ${token}` } };
+  const business = await igMetaJson(`${IG_UNIFIED_API}/me?fields=client_business_id`, auth);
+  if (!/^\d+$/.test(business.client_business_id)) throw new Error("Portfólio não identificado");
+
+  const accounts = new URL(`${IG_UNIFIED_API}/me/assigned_instagram_accounts`);
+  accounts.searchParams.set("fields", "id,username");
+  const seen = new Set();
+  while (true) {
+    const page = await igMetaJson(accounts, auth);
+    if (!Array.isArray(page.data)) throw new Error("Contas não identificadas");
+    const account = page.data.find((item) => typeof item.username === "string" && item.username.toLowerCase() === IG_USERNAME && /^\d+$/.test(item.id));
+    if (account) {
+      const expiresAt = Number(result.expires_in) > 0 ? Date.now() + Number(result.expires_in) * 1000 : null;
+      return { token, accountId: String(account.id), username: IG_USERNAME, businessId: String(business.client_business_id), appId: IG_APP_ID, configId: IG_CONFIG_ID, expiresAt };
     }
-  } catch (e) { console.error("[instagram]", e.message); } // falha: serve o último resultado bom (ou lista vazia)
-  res.set("Cache-Control", "public, max-age=600").json({ ok: true, posts: ig.posts || [] });
+    const after = page.paging?.next && page.paging.cursors?.after;
+    if (!after || seen.has(after)) return null;
+    seen.add(after);
+    accounts.searchParams.set("after", after);
+  }
+}
+
+app.get("/instagram/retorno", async (req, res) => {
+  if (!igConnectOn()) return igPage(res, 404, "Conexão do Instagram indisponível.");
+  const state = getCookie(req, "rt_ig");
+  res.set("Set-Cookie", `rt_ig=; Path=/instagram; HttpOnly; SameSite=Lax; Max-Age=0${req.secure ? "; Secure" : ""}`);
+  if (!state || req.query.state !== state) return igPage(res, 400, "Link expirado. Abra o link de conexão de novo.");
+  if (typeof req.query.code !== "string" || !req.query.code) return igPage(res, 400, "A autorização foi cancelada. Para conectar, abra o link de novo e toque em Permitir.");
+  try {
+    if (IG_MODE === "unified") {
+      if (igRequestOrigin(req) !== new URL(IG_REDIRECT_URI).origin) return igPage(res, 400, "Abra o link de conexão no endereço correto.");
+      const credentials = await igUnifiedAuthorize(req.query.code);
+      if (!credentials) return igPage(res, 403, `Selecione a conta @${IG_USERNAME} e tente novamente.`);
+      const posts = await igFetchMedia(`${IG_UNIFIED_API}/${credentials.accountId}/media`, credentials.token, true);
+      // Aguarda uma consulta em andamento antes de trocar o token e o cache do feed.
+      if (igPending) await igPending;
+      const tmp = `${IG_UNIFIED_FILE}.${crypto.randomUUID()}.tmp`;
+      try {
+        fs.writeFileSync(tmp, JSON.stringify(credentials), { mode: 0o600 });
+        fs.renameSync(tmp, IG_UNIFIED_FILE);
+      } finally { fs.rmSync(tmp, { force: true }); }
+      ig = { nextAt: Date.now() + 3600e3, posts };
+      console.log("[instagram] conta conectada pelo Unified Login.");
+      return igPage(res, 200, "Pronto! O Instagram foi conectado ao site. Pode fechar esta página.");
+    }
+    const opt = { signal: AbortSignal.timeout(10000) };
+    const r1 = await (await fetch("https://api.instagram.com/oauth/access_token", { ...opt, method: "POST", body: new URLSearchParams({ client_id: IG_APP_ID, client_secret: IG_APP_SECRET, grant_type: "authorization_code", redirect_uri: igRedirect(req), code: String(req.query.code) }) })).json();
+    const short = r1.access_token || r1.data?.[0]?.access_token;
+    if (!short) throw new Error("código recusado");
+    const r2 = await (await fetch(`${IG_API}/access_token?grant_type=ig_exchange_token&client_secret=${encodeURIComponent(IG_APP_SECRET)}&access_token=${encodeURIComponent(short)}`, opt)).json();
+    if (!r2.access_token) throw new Error("troca pelo token longo recusada");
+    const me = await (await fetch(`${IG_API}/me?fields=username&access_token=${encodeURIComponent(r2.access_token)}`, opt)).json();
+    if ((me.username || "").toLowerCase() !== IG_USERNAME) return igPage(res, 403, `Esta conta (@${oneLine(me.username, 40) || "?"}) não é a @${IG_USERNAME}. Entre com a conta certa e tente de novo.`);
+    fs.writeFileSync(IG_FILE, JSON.stringify({ base: IG_TOKEN, token: r2.access_token, renovadoEm: Date.now() }));
+    ig = { nextAt: 0, posts: [] };
+    console.log("[instagram] conta conectada pelo link de autorização.");
+    igPage(res, 200, "Pronto! O Instagram foi conectado ao site. Pode fechar esta página.");
+  } catch (e) {
+    console.error("[instagram] falha ao conectar:", typeof e.code === "number" ? e.message : "Falha ao concluir a autorização da Meta.");
+    igPage(res, 502, "Não foi possível concluir a conexão agora. Tente de novo em alguns minutos.");
+  }
+});
+
+app.get("/api/instagram", async (req, res) => {
+  if (Date.now() >= ig.nextAt) {
+    igPending = igPending || igFetch()
+      .then((posts) => { ig = { nextAt: Date.now() + 3600e3, posts }; })
+      .catch((e) => {
+        if (IG_MODE === "unified" && e.code === 190) {
+          ig = { nextAt: Infinity, posts: [] };
+          console.error("[instagram] token do Unified Login inválido; reconecte a conta e atualize o token.");
+        } else {
+          // Falha temporária: mantém a última resposta e aguarda antes de tentar novamente.
+          ig.nextAt = Date.now() + 60e3;
+          console.error("[instagram]", typeof e.code === "number" ? e.message : "Falha ao consultar a Meta.");
+        }
+      }).finally(() => { igPending = null; });
+    await igPending;
+  }
+  res.set("Cache-Control", "public, max-age=600").json({ ok: true, posts: ig.posts });
 });
 
 /* gestão */
@@ -309,7 +470,7 @@ app.use((req, res) => res.status(404).sendFile(path.join(SITE_DIR, "index.html")
 if (require.main === module) {
   app.listen(PORT, () => {
     console.log(`Site em http://localhost:${PORT}`);
-    console.log(`E-mail SMTP: ${smtpOk ? "configurado" : "PENDENTE"} | comercial: ${MAIL.comercial || "PENDENTE"} | recrutamento: ${MAIL.recrutamento || Object.values(MAIL.porEmpresa).filter(Boolean).join(", ") || "PENDENTE"} | gestão: ${ADMIN_PASSWORD ? "ativa" : "PENDENTE"} | instagram: ${env("INSTAGRAM_TOKEN") ? "ativo" : "PENDENTE"}`);
+    console.log(`E-mail SMTP: ${smtpOk ? "configurado" : "PENDENTE"} | comercial: ${MAIL.comercial || "PENDENTE"} | recrutamento: ${MAIL.recrutamento || Object.values(MAIL.porEmpresa).filter(Boolean).join(", ") || "PENDENTE"} | gestão: ${ADMIN_PASSWORD ? "ativa" : "PENDENTE"} | instagram: ${igConfigured() ? `configurado (${IG_MODE})` : "PENDENTE"}`);
   });
 }
 module.exports = { app, fileKind, recrutamentoPara, readVagas };

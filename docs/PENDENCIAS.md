@@ -21,7 +21,8 @@ Atualizado em 18/12/2026. Itens vazios em `site/config.js` ficam ocultos no modo
 - [ ] E-mail comercial **exibido** no site (`contato.email` em `config.js`), se quiser mostrar
 
 ### Instagram
-- [ ] Gerar o `INSTAGRAM_TOKEN` (passo a passo em [CONFIGURACAO.md](CONFIGURACAO.md#instagram-6-últimos-posts)). Sem ele, a home mostra só o cartão do perfil
+- [ ] Criar/configurar o app da Meta com Unified Login e preencher as variáveis da stack para o link de autorização. Veja [CONFIGURACAO.md](CONFIGURACAO.md#instagram-6-últimos-posts).
+- [ ] Pedir ao responsável pelo portfólio empresarial da Rio Tropical que autorize o perfil `@riotropicaltransportes` pelo link `/instagram/conectar` e validar os 6 posts na home.
 
 ### Domínio
 - [ ] Hoje `riotropical.com.br` está no Cloudflare de **outra conta** (responde página vazia). Descobrir quem administra e, no registro.br, trocar os nameservers ou apontar o DNS

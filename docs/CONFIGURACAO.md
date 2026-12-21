@@ -30,6 +30,14 @@ Campos vazios (`""`) são **pendentes**: aparecem destacados na prévia e ficam 
 
 ### Instagram (6 últimos posts)
 
+**Link de conexão (recomendado: ninguém precisa da senha do cliente)**
+
+1. No [Meta for Developers](https://developers.facebook.com/apps), com a conta da Amplie, crie um app com o produto **Instagram → API com login do Instagram**. Em *Configurar login comercial*, cadastre a URL de redirecionamento `https://<domínio>/instagram/retorno` (uma por domínio: prévia e oficial).
+2. Em **Funções do app → Testadores do Instagram**, adicione `riotropicaltransportes`. O cliente aceita em Instagram → Configurações → *Apps e sites* → *Convites de testador* (ou em instagram.com/accounts/manage_access).
+3. No Portainer: `INSTAGRAM_API_MODE=legacy`, `INSTAGRAM_APP_ID` e `INSTAGRAM_APP_SECRET` (ID e chave secreta **do app do Instagram**). Pull and redeploy.
+4. Mande ao cliente `https://<domínio>/instagram/conectar`. Ele abre no celular, entra no Instagram dele e toca em **Permitir**. O servidor só aceita a conta `INSTAGRAM_USERNAME` (padrão `riotropicaltransportes`), guarda o token no volume de dados e renova sozinho a cada 7 dias.
+5. Confira `/api/health` (`instagram: true`) e a home. Se o token for revogado, basta mandar o link de novo.
+
 **Unified Login** (novos apps da Meta)
 
 1. Confirme o acesso administrativo ao portfólio empresarial que possui o perfil profissional `@riotropicaltransportes`.
@@ -79,6 +87,8 @@ Copie de `server/.env.example`.
 | `INSTAGRAM_API_MODE` | não | `unified` para o Unified Login da Meta; `legacy` (padrão) para instalações com Instagram Login |
 | `INSTAGRAM_TOKEN` | sim, para o feed | SUAT no modo `unified`, ou token de longa duração com renovação em `DATA_DIR` no modo `legacy` |
 | `INSTAGRAM_ACCOUNT_ID` | sim, no modo `unified` | ID numérico do perfil profissional retornado por `/me/assigned_instagram_accounts` |
+| `INSTAGRAM_APP_ID`, `INSTAGRAM_APP_SECRET` | sim, para o link de conexão | App da Meta com Instagram Login; liga `/instagram/conectar` (modo `legacy`) |
+| `INSTAGRAM_USERNAME` | não | Conta aceita pelo link (padrão `riotropicaltransportes`) |
 
 **Regra "Sem preferência":** com endereço único de recrutamento, vai para ele. Sem ele, vai para todos os endereços por empresa configurados.
 

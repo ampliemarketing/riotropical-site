@@ -44,7 +44,9 @@ const SESSION_SECRET = env("SESSION_SECRET") || crypto.randomBytes(32).toString(
 const IG_MODE = env("INSTAGRAM_API_MODE", "legacy");
 const IG_TOKEN = env("INSTAGRAM_TOKEN");
 const IG_ACCOUNT_ID = env("INSTAGRAM_ACCOUNT_ID");
-const igConfigured = !!IG_TOKEN && (IG_MODE === "legacy" || (IG_MODE === "unified" && /^\d+$/.test(IG_ACCOUNT_ID)));
+const IG_APP_ID = env("INSTAGRAM_APP_ID"), IG_APP_SECRET = env("INSTAGRAM_APP_SECRET");
+const IG_USERNAME = env("INSTAGRAM_USERNAME", "riotropicaltransportes").toLowerCase();
+const igConfigured = () => IG_MODE === "unified" ? !!IG_TOKEN && /^\d+$/.test(IG_ACCOUNT_ID) : !!(IG_TOKEN || igSaved()?.token);
 
 const EMPRESAS = ["Rio Tropical", "Mimo", "Big", "Sem preferência"];
 
@@ -140,7 +142,7 @@ app.get("/api/health", (req, res) => {
       curriculo: smtpOk && (isEmail(MAIL.recrutamento) || Object.values(MAIL.porEmpresa).some(isEmail))
     },
     gestao: !!ADMIN_PASSWORD,
-    instagram: igConfigured && ig.nextAt !== Infinity
+    instagram: igConfigured() && ig.nextAt !== Infinity
   });
 });
 
@@ -240,9 +242,10 @@ const IG_FILE = path.join(DATA_DIR, "instagram.json");
 const IG_API = "https://graph.instagram.com";
 const IG_UNIFIED_API = "https://graph.facebook.com/v27.0";
 let ig = { nextAt: 0, posts: [] }, igPending = null;
+function igSaved() { try { return JSON.parse(fs.readFileSync(IG_FILE, "utf8")); } catch { return null; } }
 async function igLegacyToken() {
   const base = IG_TOKEN;
-  let t; try { t = JSON.parse(fs.readFileSync(IG_FILE, "utf8")); } catch { /* primeira execução */ }
+  let t = igSaved();
   if (!t || t.base !== base) t = { base, token: base, renovadoEm: 0 }; // token novo no ambiente substitui o salvo
   if (Date.now() - t.renovadoEm > 7 * 864e5) {
     try {
@@ -256,7 +259,7 @@ async function igLegacyToken() {
   return t.token;
 }
 async function igFetch() {
-  if (!igConfigured) return [];
+  if (!igConfigured()) return [];
   const unified = IG_MODE === "unified";
   const endpoint = unified ? `${IG_UNIFIED_API}/${IG_ACCOUNT_ID}/media` : `${IG_API}/me/media`;
   const token = unified ? IG_TOKEN : await igLegacyToken();
@@ -279,6 +282,43 @@ async function igFetch() {
   return r.data.slice(0, 6).map((p) => ({ img: https(p.media_type === "VIDEO" ? p.thumbnail_url : p.media_url), url: https(p.permalink), legenda: oneLine(p.caption, 140), video: p.media_type === "VIDEO" }))
     .filter((p) => p.img && p.url);
 }
+/* Conectar o Instagram sem senha: o dono abre /instagram/conectar no celular e clica em Permitir.
+   Só aceita a conta IG_USERNAME, então um visitante não consegue trocar o feed pela conta dele. */
+const igConnectOn = () => IG_MODE === "legacy" && !!(IG_APP_ID && IG_APP_SECRET);
+const igRedirect = (req) => `${req.protocol}://${req.get("host")}/instagram/retorno`;
+const igPage = (res, status, msg) => res.status(status).type("html").send(`<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>Instagram</title><p style="font:18px system-ui;max-width:32em;margin:3em auto;padding:0 1em">${msg}</p>`);
+app.get("/instagram/conectar", (req, res) => {
+  if (!igConnectOn()) return igPage(res, 404, "Conexão do Instagram indisponível.");
+  const state = crypto.randomBytes(16).toString("hex");
+  const url = new URL("https://www.instagram.com/oauth/authorize");
+  for (const [k, v] of Object.entries({ client_id: IG_APP_ID, redirect_uri: igRedirect(req), response_type: "code", scope: "instagram_business_basic", state, enable_fb_login: "0", force_reauth: "true" })) url.searchParams.set(k, v);
+  res.set("Set-Cookie", `rt_ig=${state}; Path=/instagram; HttpOnly; SameSite=Lax; Max-Age=900${req.secure ? "; Secure" : ""}`).redirect(url.href);
+});
+app.get("/instagram/retorno", async (req, res) => {
+  if (!igConnectOn()) return igPage(res, 404, "Conexão do Instagram indisponível.");
+  const state = getCookie(req, "rt_ig");
+  res.set("Set-Cookie", "rt_ig=; Path=/instagram; Max-Age=0");
+  if (!state || req.query.state !== state) return igPage(res, 400, "Link expirado. Abra o link de conexão de novo.");
+  if (!req.query.code) return igPage(res, 400, "A autorização foi cancelada. Para conectar, abra o link de novo e toque em Permitir.");
+  try {
+    const opt = { signal: AbortSignal.timeout(10000) };
+    const r1 = await (await fetch("https://api.instagram.com/oauth/access_token", { ...opt, method: "POST", body: new URLSearchParams({ client_id: IG_APP_ID, client_secret: IG_APP_SECRET, grant_type: "authorization_code", redirect_uri: igRedirect(req), code: String(req.query.code) }) })).json();
+    const short = r1.access_token || r1.data?.[0]?.access_token;
+    if (!short) throw new Error("código recusado");
+    const r2 = await (await fetch(`${IG_API}/access_token?grant_type=ig_exchange_token&client_secret=${encodeURIComponent(IG_APP_SECRET)}&access_token=${encodeURIComponent(short)}`, opt)).json();
+    if (!r2.access_token) throw new Error("troca pelo token longo recusada");
+    const me = await (await fetch(`${IG_API}/me?fields=username&access_token=${encodeURIComponent(r2.access_token)}`, opt)).json();
+    if ((me.username || "").toLowerCase() !== IG_USERNAME) return igPage(res, 403, `Esta conta (@${oneLine(me.username, 40) || "?"}) não é a @${IG_USERNAME}. Entre com a conta certa e tente de novo.`);
+    fs.writeFileSync(IG_FILE, JSON.stringify({ base: IG_TOKEN, token: r2.access_token, renovadoEm: Date.now() }));
+    ig = { nextAt: 0, posts: [] };
+    console.log("[instagram] conta conectada pelo link de autorização.");
+    igPage(res, 200, "Pronto! O Instagram foi conectado ao site. Pode fechar esta página.");
+  } catch (e) {
+    console.error("[instagram] falha ao conectar:", e.message);
+    igPage(res, 502, "Não foi possível concluir a conexão agora. Tente de novo em alguns minutos.");
+  }
+});
+
 app.get("/api/instagram", async (req, res) => {
   if (Date.now() >= ig.nextAt) {
     igPending = igPending || igFetch()
@@ -344,7 +384,7 @@ app.use((req, res) => res.status(404).sendFile(path.join(SITE_DIR, "index.html")
 if (require.main === module) {
   app.listen(PORT, () => {
     console.log(`Site em http://localhost:${PORT}`);
-    console.log(`E-mail SMTP: ${smtpOk ? "configurado" : "PENDENTE"} | comercial: ${MAIL.comercial || "PENDENTE"} | recrutamento: ${MAIL.recrutamento || Object.values(MAIL.porEmpresa).filter(Boolean).join(", ") || "PENDENTE"} | gestão: ${ADMIN_PASSWORD ? "ativa" : "PENDENTE"} | instagram: ${igConfigured ? `configurado (${IG_MODE})` : "PENDENTE"}`);
+    console.log(`E-mail SMTP: ${smtpOk ? "configurado" : "PENDENTE"} | comercial: ${MAIL.comercial || "PENDENTE"} | recrutamento: ${MAIL.recrutamento || Object.values(MAIL.porEmpresa).filter(Boolean).join(", ") || "PENDENTE"} | gestão: ${ADMIN_PASSWORD ? "ativa" : "PENDENTE"} | instagram: ${igConfigured() ? `configurado (${IG_MODE})` : "PENDENTE"}`);
   });
 }
 module.exports = { app, fileKind, recrutamentoPara, readVagas };

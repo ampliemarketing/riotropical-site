@@ -150,3 +150,56 @@ test("Instagram legado: mantém renovação e consulta no graph.instagram.com", 
   assert.strictEqual(calls[1].searchParams.get("access_token"), "token-renovado");
   assert.strictEqual(JSON.parse(fs.readFileSync(file, "utf8")).token, "token-renovado");
 });
+
+test("Instagram: link de conexão grava o token só da conta certa", async (t) => {
+  const file = path.join(DATA, "instagram.json");
+  fs.rmSync(file, { force: true });
+  t.after(() => fs.rmSync(file, { force: true }));
+  let username = "outraconta";
+  const calls = [];
+  const keys = ["INSTAGRAM_APP_ID", "INSTAGRAM_APP_SECRET", "INSTAGRAM_TOKEN", "INSTAGRAM_API_MODE"];
+  const prev = Object.fromEntries(keys.map((k) => [k, process.env[k]]));
+  const filename = require.resolve("../server/index.js"), cached = require.cache[filename];
+  let igApp;
+  try {
+    Object.assign(process.env, { INSTAGRAM_APP_ID: "123", INSTAGRAM_APP_SECRET: "segredo", INSTAGRAM_TOKEN: "", INSTAGRAM_API_MODE: "" });
+    delete require.cache[filename];
+    igApp = require(filename).app;
+  } finally {
+    require.cache[filename] = cached;
+    for (const k of keys) prev[k] === undefined ? delete process.env[k] : (process.env[k] = prev[k]);
+  }
+  const localFetch = globalThis.fetch;
+  t.mock.method(globalThis, "fetch", async (url, opt) => {
+    const u = new URL(url); calls.push(u.origin + u.pathname);
+    if (u.pathname === "/oauth/access_token") { assert.strictEqual(opt.body.get("code"), "abc"); return Response.json({ data: [{ access_token: "curto" }] }); }
+    if (u.pathname === "/access_token") return Response.json({ access_token: "longo" });
+    if (u.pathname === "/me") return Response.json({ username });
+    return Response.json({ data: [] });
+  });
+  const srv = igApp.listen(0);
+  t.after(() => new Promise((r) => srv.close(r)));
+  const B = `http://127.0.0.1:${srv.address().port}`;
+  const health = async () => (await (await localFetch(B + "/api/health")).json()).instagram;
+
+  assert.strictEqual(await health(), false);
+  const ida = await localFetch(B + "/instagram/conectar", { redirect: "manual" });
+  assert.strictEqual(ida.status, 302);
+  const auth = new URL(ida.headers.get("location"));
+  assert.strictEqual(auth.origin + auth.pathname, "https://www.instagram.com/oauth/authorize");
+  assert.strictEqual(auth.searchParams.get("redirect_uri"), B + "/instagram/retorno");
+  const state = auth.searchParams.get("state");
+  const cookie = ida.headers.get("set-cookie").split(";")[0];
+  const volta = (st, ck) => localFetch(`${B}/instagram/retorno?code=abc&state=${st}`, { headers: ck ? { Cookie: ck } : {} });
+
+  assert.strictEqual((await volta(state)).status, 400); // sem o cookie do navegador que iniciou
+  assert.strictEqual((await volta("outro", cookie)).status, 400);
+  assert.strictEqual((await volta(state, cookie)).status, 403); // conta errada
+  assert.strictEqual(fs.existsSync(file), false);
+
+  username = "RioTropicalTransportes";
+  assert.strictEqual((await volta(state, cookie)).status, 200);
+  assert.strictEqual(JSON.parse(fs.readFileSync(file, "utf8")).token, "longo");
+  assert.strictEqual(await health(), true);
+  assert.ok(calls.includes("https://api.instagram.com/oauth/access_token"));
+});

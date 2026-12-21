@@ -23,6 +23,8 @@ services:
       INSTAGRAM_API_MODE: ${INSTAGRAM_API_MODE:-legacy}
       INSTAGRAM_TOKEN: ${INSTAGRAM_TOKEN:-}
       INSTAGRAM_ACCOUNT_ID: ${INSTAGRAM_ACCOUNT_ID:-}
+      INSTAGRAM_APP_ID: ${INSTAGRAM_APP_ID:-}
+      INSTAGRAM_APP_SECRET: ${INSTAGRAM_APP_SECRET:-}
       # proxies antes do Node: 1 = só Traefik (DNS sem proxy do Cloudflare); 2 = Cloudflare nuvem laranja + Traefik
       TRUST_PROXY: ${TRUST_PROXY:-1}
     volumes:

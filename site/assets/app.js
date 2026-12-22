@@ -38,11 +38,11 @@
 
   var page = document.body.getAttribute("data-page") || "";
   var NAV = [
-    ["inicio", "/index.html", "Início"],
-    ["historia", "/nossa-historia.html", "Nossa história"],
-    ["servicos", "/servicos.html", "Serviços"],
-    ["trabalhe", "/trabalhe-conosco.html", "Trabalhe conosco"],
-    ["contato", "/contato.html", "Contato"]
+    ["inicio", "/", "Início"],
+    ["historia", "/nossa-historia", "Nossa história"],
+    ["servicos", "/servicos", "Serviços"],
+    ["trabalhe", "/trabalhe-conosco", "Trabalhe conosco"],
+    ["contato", "/contato", "Contato"]
   ];
   var SOCIAL = [
     ["instagram", "Instagram"], ["facebook", "Facebook"], ["linkedin", "LinkedIn"], ["youtube", "YouTube"]
@@ -67,11 +67,11 @@
       return '<a href="' + n[1] + '"' + (page === n[0] ? ' aria-current="page"' : "") + ">" + n[2] + "</a>";
     }).join("");
     return bar + '<header class="hdr" id="hdr"><div class="wrap hdr__in">' +
-      '<a class="hdr__logo" href="/index.html" aria-label="Rio Tropical Transportes — página inicial">' +
+      '<a class="hdr__logo" href="/" aria-label="Rio Tropical Transportes — página inicial">' +
       '<img src="/assets/img/logo-rio-tropical.webp" alt="Rio Tropical Transportes" width="112" height="56"></a>' +
       '<button class="burger" type="button" aria-label="Abrir menu" aria-expanded="false" aria-controls="nav"><span></span></button>' +
       '<nav class="nav" id="nav" aria-label="Menu principal">' + links +
-      '<a class="btn" href="/contato.html#orcamento">Solicite um orçamento</a></nav></div></header>';
+      '<a class="btn" href="/contato#orcamento">Solicite um orçamento</a></nav></div></header>';
   }
 
   function contactItems() {
@@ -97,18 +97,18 @@
       '<p class="ftr__phrase">Rio Tropical, Mimo e Big. União, compromisso e respeito em cada caminho.</p>' +
       '<div class="ftr__grid">' +
       '<div><h4>Navegação</h4><ul>' + NAV.map(function (n) { return '<li><a href="' + n[1] + '">' + n[2] + "</a></li>"; }).join("") + "</ul></div>" +
-      (contactItems() ? "<div><h4>Contato</h4><ul>" + contactItems() + "</ul></div>" : '<div class="pend" data-pend-label="contatos oficiais"><h4>Contato</h4><ul><li><a href="/contato.html">Fale conosco</a></li></ul></div>') +
+      (contactItems() ? "<div><h4>Contato</h4><ul>" + contactItems() + "</ul></div>" : '<div class="pend" data-pend-label="contatos oficiais"><h4>Contato</h4><ul><li><a href="/contato">Fale conosco</a></li></ul></div>') +
       '<div' + (hasSocial ? "" : ' class="pend" data-pend-label="links das redes"') + "><h4>Redes sociais</h4><ul>" + socialLinksList() + "</ul></div>" +
-      '<div><h4>Institucional</h4><ul><li><a href="/trabalhe-conosco.html">Trabalhe conosco</a></li><li><a href="/privacidade.html">Política de privacidade</a></li></ul></div>' +
+      '<div><h4>Institucional</h4><ul><li><a href="/trabalhe-conosco">Trabalhe conosco</a></li><li><a href="/privacidade">Política de privacidade</a></li></ul></div>' +
       "</div>" +
       '<div class="ftr__bottom"><span>© ' + new Date().getFullYear() + " Rio Tropical Transportes · Mimo Agência de Turismo Sociedade Unipessoal · Big Fretamento e Transportes Ltda.</span>" +
-      '<a href="/privacidade.html">Política de privacidade</a></div>' +
+      '<a href="/privacidade">Política de privacidade</a></div>' +
       "</div></footer>";
   }
 
   function waFloat() {
     if (!waNum && !PREVIA) return "";
-    var href = waNum ? waLink() : "/contato.html#orcamento";
+    var href = waNum ? waLink() : "/contato#orcamento";
     return '<a class="wa-float' + (waNum ? "" : "") + '" href="' + href + '"' + (waNum ? ' target="_blank" rel="noopener"' : ' title="Número do WhatsApp comercial pendente"') +
       ' aria-label="' + esc(W.rotulo || "Solicite seu orçamento") + ' pelo WhatsApp">' + I.wa + "<span>" + esc(W.rotulo || "Solicite seu orçamento") + "</span></a>";
   }
@@ -146,7 +146,7 @@
   $$("[data-wa]").forEach(function (a) {
     var msg = a.getAttribute("data-wa") || W.mensagem;
     if (waNum) { a.href = waLink(msg); a.target = "_blank"; a.rel = "noopener"; }
-    else { a.href = "/contato.html#orcamento"; if (PREVIA) a.title = "Número do WhatsApp comercial pendente — por ora leva ao formulário"; }
+    else { a.href = "/contato#orcamento"; if (PREVIA) a.title = "Número do WhatsApp comercial pendente — por ora leva ao formulário"; }
   });
 
   // Fotografias / vídeo

@@ -34,7 +34,7 @@ Atualizado em 18/12/2026. Itens vazios em `site/config.js` ficam ocultos no modo
 - [ ] Fly 12 e convencional usam fotos provisórias do ônibus 1310 (mesmo veículo do rodoviário, outros ângulos). Trocar quando houver fotos desses modelos
 - [ ] Política de privacidade: razões sociais completas, CNPJs e contato do encarregado de dados
 - [ ] Confirmar a grafia do endereço ("Benígno Rocha") e o ano de fundação ("Há 36 anos")
-- [ ] Cadastrar as vagas reais em `/gestao.html`
+- [ ] Cadastrar as vagas reais em `/gestao`
 
 ## Antes de divulgar
 - [ ] Teste real: orçamento e currículo chegam nas caixas corretas

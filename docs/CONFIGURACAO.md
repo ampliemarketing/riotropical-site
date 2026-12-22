@@ -87,7 +87,7 @@ Copie de `server/.env.example`.
 | `EMAIL_COMERCIAL` | sim | Recebe os pedidos de orçamento |
 | `EMAIL_RECRUTAMENTO` | uma das duas formas | Endereço único de recrutamento. O assunto identifica vaga e empresa |
 | `EMAIL_RECRUTAMENTO_RIO_TROPICAL`, `_MIMO`, `_BIG` | opcional | Um endereço por empresa. O específico tem prioridade sobre o único |
-| `ADMIN_PASSWORD` | sim, para a gestão | Senha de `/gestao.html`. Use uma senha longa |
+| `ADMIN_PASSWORD` | sim, para a gestão | Senha de `/gestao`. Use uma senha longa |
 | `SESSION_SECRET` | recomendado | Assina a sessão da gestão. Gere com `node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"`. Se vazio, muda a cada reinício e derruba a sessão |
 | `DATA_DIR` | não | Pasta das vagas (`./data`). No Docker: `/app/server/data` |
 | `TRUST_PROXY` | não | Quantos proxies há antes do Node. `1` (padrão): só Traefik/Easypanel. `2`: Cloudflare com nuvem laranja + Traefik. `0`: Node exposto direto. Errar este número faz o limite de envios valer para o site inteiro |

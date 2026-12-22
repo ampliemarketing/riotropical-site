@@ -23,7 +23,7 @@ Campos vazios (`""`) são **pendentes**: aparecem destacados na prévia e ficam 
 | `contato.endereco` / `mapaUrl` | texto / link do Google Maps | Idem |
 | `whatsapp.rotulo` / `mensagem` | textos do briefing | Rótulo do botão e mensagem inicial |
 | `redes.instagram`, `facebook`, `linkedin`, `youtube` | URL do perfil | Cartões de redes na home e links do rodapé |
-| `midia.fotoDestaque`, `fotoHistoria`, `fotoEquipe` | `"/assets/img/fotos/destaque.webp"` | Fotografias reais |
+| `midia.fotoDestaque`, `fotoHistoria`, `fotoEquipe` | `"/assets/img/fotos/destaque-v2.webp"` | Fotografias reais |
 | `midia.frota.*` | idem, uma por veículo | Foto de cada veículo em Serviços |
 | `midia.videoInstitucional` | link YouTube/Vimeo ou `.mp4` | Habilita o vídeo em Nossa história |
 | `api` | `""` (padrão) / `null` | `""` usa o mesmo domínio (`/api`). `null` desliga o servidor (prévia estática) |

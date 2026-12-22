@@ -37,8 +37,8 @@ window.SITE_CONFIG = {
 
   midia: {
     // Caminhos das fotografias reais (ex.: "assets/img/fotos/operacao.webp").
-    fotoDestaque: "/assets/img/fotos/destaque.webp",
-    fotoHistoria: "/assets/img/fotos/historia.webp",
+    fotoDestaque: "/assets/img/fotos/destaque-v2.webp",
+    fotoHistoria: "/assets/img/fotos/historia-v2.webp",
     fotoEquipe: "/assets/img/fotos/equipe.webp",
     // Vídeo institucional: link do YouTube/Vimeo ou arquivo .mp4.
     videoInstitucional: "/assets/video/institucional.mp4",

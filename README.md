@@ -43,7 +43,7 @@ Sem `.env`, o site abre normalmente; os formulários avisam que o envio ainda n�
 | [docs/CONFIGURACAO.md](docs/CONFIGURACAO.md) | Todos os campos de `config.js` e do `.env`, e como publicar |
 | [docs/DEPLOY.md](docs/DEPLOY.md) | Deploy no Easypanel/Hostinger e Docker |
 | [docs/ARQUITETURA.md](docs/ARQUITETURA.md) | Decisões técnicas, trade-offs, API e segurança |
-| [docs/GESTAO-DE-VAGAS.md](docs/GESTAO-DE-VAGAS.md) | Uso da área restrita `/gestao.html` |
+| [docs/GESTAO-DE-VAGAS.md](docs/GESTAO-DE-VAGAS.md) | Uso da área restrita `/gestao` |
 | [docs/TESTES.md](docs/TESTES.md) | Como rodar o teste ponta a ponta |
 | [docs/PENDENCIAS.md](docs/PENDENCIAS.md) | Checklist do que falta para publicar |
 | [docs/briefing/](docs/briefing/) | Briefing original, dados da frota e logotipos |
@@ -71,8 +71,8 @@ O `<head>` comum (fonte, favicon, meta tags) está em `pages/_head.html`. Os arq
 
 | Formulário | Destino |
 |---|---|
-| Orçamento (`/contato.html`) | `EMAIL_COMERCIAL` |
-| Currículo (`/trabalhe-conosco.html`) | `EMAIL_RECRUTAMENTO_<EMPRESA>` ou, se vazio, `EMAIL_RECRUTAMENTO` |
+| Orçamento (`/contato`) | `EMAIL_COMERCIAL` |
+| Currículo (`/trabalhe-conosco`) | `EMAIL_RECRUTAMENTO_<EMPRESA>` ou, se vazio, `EMAIL_RECRUTAMENTO` |
 
 A confirmação de sucesso só aparece depois que o servidor SMTP aceita o e-mail. Detalhes em [docs/ARQUITETURA.md](docs/ARQUITETURA.md).
 

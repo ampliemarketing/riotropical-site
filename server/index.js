@@ -458,6 +458,11 @@ app.post("/api/admin/vagas/:id/:acao", requireAdmin, (req, res) => {
 app.use("/api", (req, res) => res.status(404).json({ ok: false }));
 
 /* site estático */
+// endereços sem ".html": os antigos redirecionam. Só nomes simples, para não virar redirecionamento aberto.
+app.get(/^\/([a-z0-9-]+)\.html$/, (req, res) => {
+  const nome = req.params[0] === "index" ? "" : req.params[0];
+  res.redirect(301, "/" + nome + req.originalUrl.slice(req.path.length));
+});
 app.use(express.static(SITE_DIR, {
   extensions: ["html"],
   setHeaders(res, file) {

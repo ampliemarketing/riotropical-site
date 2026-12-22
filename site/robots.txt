@@ -1,4 +1,4 @@
 User-agent: *
-Disallow: /gestao.html
+Disallow: /gestao
 Disallow: /api/
 Sitemap: https://riotropical.com.br/sitemap.xml

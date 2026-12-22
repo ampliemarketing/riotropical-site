@@ -1,6 +1,6 @@
 # Gestão de vagas
 
-Área restrita em **`/gestao.html`** (não indexada por buscadores e sem link no site).
+Área restrita em **`/gestao`** (não indexada por buscadores e sem link no site).
 
 ## Acesso
 Informe a senha definida em `ADMIN_PASSWORD`. A sessão dura 8 horas e usa cookie `HttpOnly`/`SameSite=Strict`. Há limite de 8 tentativas de login por IP a cada 15 minutos.

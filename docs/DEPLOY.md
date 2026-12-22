@@ -39,7 +39,7 @@ Use um gerenciador de processos (systemd, pm2) e um proxy reverso com HTTPS (ngi
 
 ## Atualizar conteúdo
 
-- **Conteúdo público** (contatos, redes, fotos): edite `site/config.js`, commit e redeploy.
+- **Conteúdo público** (contatos, redes, fotos): edite `site/config.js`, commit e redeploy. Ao mudar contatos, redes ou frota, atualize também `site/llms.txt` (resumo lido por IAs) e rode `node tools/build.js` (dados estruturados; o endereço fica em `tools/build.js`).
 - **Textos/páginas:** edite `pages/`, rode `node tools/build.js`, commite `pages/` e `site/`.
 - **Segredos:** só nas variáveis da stack. Nunca versione o `.env`.
 

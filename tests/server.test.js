@@ -50,6 +50,12 @@ test("HTTP: login, vagas e página 404", async (t) => {
   await post(`/api/admin/vagas/${nova.vaga.id}/encerrar`, {}, { Cookie: cookie });
   assert.strictEqual((await (await fetch(B + "/api/vagas")).json()).vagas.length, 0);
 
+  const ir = (p) => fetch(B + p, { redirect: "manual" });
+  assert.strictEqual((await ir("/servicos")).status, 200);
+  assert.strictEqual((await ir("/contato.html?servico=big")).headers.get("location"), "/contato?servico=big");
+  assert.strictEqual((await ir("/index.html")).headers.get("location"), "/");
+  assert.strictEqual((await ir("//exemplo.com.html")).headers.get("location"), null); // sem redirecionamento aberto
+
   const nf = await fetch(B + "/pasta/inexistente");
   assert.strictEqual(nf.status, 404);
   assert.match(await nf.text(), /href="\/assets\/style\.css"/); // caminho absoluto: estilo carrega em qualquer URL
